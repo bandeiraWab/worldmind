@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WorldMind</title>
+<meta name="claude:search" content="App de RPG para celular onde se criam mundos e personagens, com salvamento no aparelho e backup em texto. Primeira versão, sem narrador de IA.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;700&display=swap">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#182238;--soft:#56617a;--line:#c9d0dc;--acc:#1d5c63;--on:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111a2e;--card:#1a2540;--ink:#e8ecf5;--soft:#a3aec6;--line:#34425f;--acc:#e7b45a;--on:#17120a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111a2e;--card:#1a2540;--ink:#e8ecf5;--soft:#a3aec6;--line:#34425f;--acc:#e7b45a;--on:#17120a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:20px 16px 40px;overflow-wrap:anywhere}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.15;margin:0 0 12px}h1{font-size:2rem}
+label{display:block;margin:14px 0 4px;font-weight:700}
+input,select,textarea{width:100%;padding:11px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+button{font:inherit;font-weight:700;padding:12px 16px;border-radius:6px;border:1px solid var(--acc);background:transparent;color:var(--ink);margin:12px 8px 0 0}
+button.p{background:var(--acc);color:var(--on)}
+.w{display:block;width:100%;text-align:left;background:var(--card);border-color:var(--line);border-left:6px solid var(--acc)}
+p{margin:8px 0}.s{color:var(--soft)}dt{font-weight:700;margin-top:10px}dd{margin:0;white-space:pre-wrap}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#111a2e">
+</head>
+<body><main id="m"></main>
+<script>
+const KEY='worldmind.v1', m=document.getElementById('m');
+const ATTR={Ninja:['Chakra','Ninjutsu','Taijutsu','Genjutsu'],'Fantasia medieval':['Mana','Força','Destreza','Inteligência'],'Ficção científica':['Energia','Tecnologia','Pontaria','Intelecto'],'Apocalipse zumbi':['Fôlego','Força','Sobrevivência','Sangue-frio'],'Cultivo e artes marciais':['Qi','Corpo','Técnica','Compreensão'],'Super-heróis':['Energia','Poder','Agilidade','Vontade'],Piratas:['Fôlego','Força','Navegação','Vontade'],Original:['Energia','Corpo','Mente','Presença']};
+let data={worlds:[]}, locked=false, aviso='';
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(!valid(d))throw 0;data=d}}
+catch(e){locked=true;aviso='Não consegui ler os dados salvos. Para não apagar nada, o salvamento está desligado. Restaure um backup para continuar.'}
+function valid(d){return d&&Array.isArray(d.worlds)&&d.worlds.every(w=>w&&w.id&&w.nome&&ATTR[w.genero]&&w.pj)}
+function save(){if(locked)return false;try{localStorage.setItem(KEY,JSON.stringify(data));aviso='';return true}catch(e){aviso='O aparelho recusou o salvamento. Copie um backup antes de fechar.';return false}}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function show(h){m.innerHTML=(aviso?`<p role="alert"><b>${esc(aviso)}</b></p>`:'')+h;scrollTo(0,0)}
+function on(id,f){document.getElementById(id).onclick=f}
+function home(){
+ show(`<h1>WorldMind</h1><p class="s">Seus mundos ficam salvos neste aparelho.</p>${data.worlds.map((w,i)=>`<button class="w" data-i="${i}">${esc(w.nome)}<br><span class="s">${esc(w.pj.nome)}, ${esc(w.genero)}</span></button>`).join('')||'<p>Nenhum mundo ainda. Crie o primeiro.</p>'}<button class="p" id="new">Criar mundo</button><button id="bk">Backup</button>`);
+ m.querySelectorAll('.w').forEach(b=>b.onclick=()=>view(data.worlds[b.dataset.i]));
+ on('new',()=>form());on('bk',backup)
+}
+const FIELDS=[['nome','Nome do mundo'],['genero','Tipo de universo',Object.keys(ATTR)],['desc','Como é esse mundo?','area'],['epoca','Período histórico'],['dif','Dificuldade',['Normal','Fácil','Difícil']],['estilo','Estilo narrativo',['Equilibrado','Ação','Drama','Exploração','Sombrio']],['ritmo','Velocidade de progressão',['Média','Lenta','Rápida']],['pj.nome','Nome do personagem'],['pj.origem','Origem'],['pj.desc','Aparência, personalidade e história','area']];
+const get=(w,k)=>k.split('.').reduce((o,p)=>o?.[p],w)??'';
+function form(w){
+ show(`<h1>${w?'Editar mundo':'Novo mundo'}</h1><form id="f">${FIELDS.map(([k,l,t])=>{const v=esc(get(w,k));return `<label for="${k}">${l}</label>`+(Array.isArray(t)?`<select id="${k}">${t.map(o=>`<option ${o===get(w,k)?'selected':''}>${o}</option>`).join('')}</select>`:t?`<textarea id="${k}" rows="4">${v}</textarea>`:`<input id="${k}" value="${v}" ${/nome/.test(k)?'required':''}>`)}).join('')}<button class="p">Salvar mundo</button><button type="button" id="no">Cancelar</button></form>`);
+ on('no',()=>w?view(w):home());
+ document.getElementById('f').onsubmit=e=>{e.preventDefault();
+  const n={id:w?.id||String(Date.now()),pj:{}};
+  for(const [k] of FIELDS){const v=document.getElementById(k).value.trim();if(k.startsWith('pj.'))n.pj[k.slice(3)]=v;else n[k]=v}
+  if(!n.nome||!n.pj.nome){aviso='Preencha o nome do mundo e do personagem.';form(n);aviso='';return}
+  n.pj.attr=Object.fromEntries(ATTR[n.genero].map(a=>[a,w?.pj.attr?.[a]??10]));
+  const i=data.worlds.findIndex(x=>x.id===n.id);i<0?data.worlds.push(n):data.worlds[i]=n;
+  save();view(n)}
+}
+function view(w){
+ show(`<h1>${esc(w.nome)}</h1><p class="s">${esc(w.genero)}. Dificuldade ${esc(w.dif).toLowerCase()}, progressão ${esc(w.ritmo).toLowerCase()}.</p><dl>${[['O mundo',w.desc],['Período',w.epoca],['Estilo',w.estilo]].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)||'Não informado'}</dd>`).join('')}</dl><h2 style="margin-top:24px">${esc(w.pj.nome)}</h2><dl>${[['Origem',w.pj.origem],['Sobre',w.pj.desc],...Object.entries(w.pj.attr||{})].map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)||'Não informado'}</dd>`).join('')}</dl><button class="p" id="ed">Editar</button><button id="back">Voltar</button><button id="del">Apagar mundo</button>`);
+ on('ed',()=>form(w));on('back',home);
+ on('del',e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para apagar';return}data.worlds=data.worlds.filter(x=>x.id!==w.id);save();home()})
+}
+function backup(){
+ show(`<h1>Backup</h1><p>Copie o texto e guarde em suas notas. Para restaurar, cole o texto aqui. Restaurar substitui todos os mundos.</p><textarea id="t" rows="10" aria-label="Texto do backup">${locked?'':esc(JSON.stringify(data))}</textarea><button class="p" id="cp">Copiar</button><button id="rs">Restaurar</button><button id="back">Voltar</button>`);
+ const t=document.getElementById('t');
+ on('cp',async e=>{try{await navigator.clipboard.writeText(t.value);e.target.textContent='Copiado'}catch(x){t.select();e.target.textContent='Selecionado: copie pelo menu'}});
+ on('rs',()=>{try{const d=JSON.parse(t.value);if(!valid(d))throw 0;data=d;locked=false;aviso='';save();home()}catch(x){aviso='Esse texto não é um backup válido. Cole o backup inteiro.';backup();aviso=''}});
+ on('back',home)
+}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
