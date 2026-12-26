@@ -442,9 +442,9 @@ function acharItem(x){const q=limpo(x),k=Object.keys(ITENS);
 function ganhar(w,lista){const novos=[];bolsa(w);for(const x of Array.isArray(lista)?lista:[]){const n=acharItem(x);if(n&&!w.inv[n]){w.inv[n]=1;novos.push(n)}}return novos}
 async function procurarItens(w,bt){
  bt.disabled=true;bt.textContent='Lendo a história...';
- try{const r=await gemini('Leia a história e liste só os equipamentos que o protagonista realmente conseguiu e ainda possui. Não inclua o que apenas viu, desejou ou que é de outra pessoa. Use os nomes exatos do catálogo. Responda em JSON: {"itens":[nomes]}\n\n'+JSON.stringify({catalogo:Object.keys(ITENS),capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
+ try{const r=await gemini('Leia a história e liste só os equipamentos que o protagonista realmente conseguiu e ainda possui. Não inclua o que apenas viu, desejou ou que é de outra pessoa. Use os nomes exatos do catálogo. Responda em JSON: {"itens":[nomes]}',JSON.stringify({catalogo:Object.keys(ITENS),capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
   const n=ganhar(w,r.itens);save();alert(n.length?'Adicionado: '+n.join(', '):'Nenhum item novo encontrado.');loja(w,true)
- }catch(e){bt.disabled=false;bt.textContent='Não deu. Tentar de novo'}}
+ }catch(e){bt.disabled=false;bt.textContent='Tentar de novo';alert(e.message)}}
 document.addEventListener('click',e=>{if(e.target.id!=='fimopo')return;const w=data.worlds.find(x=>x.id===data.ult);if(w){delete w.opo;save();e.target.closest('.card').remove()}});
 function lembrar(w,texto,idade){const t=String(texto||'').trim().slice(0,240);if(t&&!(w.mem||[]).some(x=>x.t===t))(w.mem=w.mem||[]).push({i:String(idade||w.estado?.idade||w.pj.idade||''),t})}
 function memorias(w){
@@ -454,8 +454,8 @@ function memorias(w){
  nav(w,4);on('back',()=>mais(w));on('add',()=>{lembrar(w,document.getElementById('nm').value);save();memorias(w)});
  (w.mem||[]).forEach((x,k)=>on('x'+k,()=>{w.mem.splice(k,1);save();memorias(w)}));
  if(document.getElementById('mont'))on('mont',async e=>{const b=e.target;b.disabled=true;b.textContent='Lendo a história...';
-  try{const r=await gemini('Liste os momentos marcantes da vida do protagonista nesta história (nascimentos, perdas, primeiras vezes, vitórias, promessas, itens importantes), sem inventar e sem repetir os já registrados. Frases curtas em primeira pessoa, em português. Responda em JSON: {"memorias":[{"idade":string,"texto":string}]}\n\n'+JSON.stringify({idade_atual:w.estado?.idade,registradas:w.mem,capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
-   for(const x of r.memorias||[])lembrar(w,x?.texto,x?.idade);save();memorias(w)}catch(x){b.disabled=false;b.textContent='Não deu. Tentar de novo'}})}
+  try{const r=await gemini('Liste os momentos marcantes da vida do protagonista nesta história (nascimentos, perdas, primeiras vezes, vitórias, promessas, itens importantes), sem inventar e sem repetir os já registrados. Frases curtas em primeira pessoa, em português. Responda em JSON: {"memorias":[{"idade":string,"texto":string}]}',JSON.stringify({idade_atual:w.estado?.idade,registradas:w.mem,capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
+   for(const x of r.memorias||[])lembrar(w,x?.texto,x?.idade);save();memorias(w)}catch(x){b.disabled=false;b.textContent='Tentar de novo';alert(x.message)}})}
 let aba=0;
 function descobertas(w){const d=w.idx=w.idx||{},por=(c,n)=>{if(n)(d[c]=d[c]||{})[n]=1};
  Object.entries(w.inv||{}).forEach(([n,q])=>q>0&&por('item',n));
@@ -534,7 +534,7 @@ const tecDe=x=>x.categoria===CATS[3]?x.nome.replace(/^Pergaminho( de| da| do)?:?
 async function adaptar(w){
  show('<p class="card c">🌍 Adaptando atributos e loja a este mundo...</p>');
  try{
-  const n=await gemini('Adapte um RPG em português ao universo abaixo, fiel ao cânone e à época, sem nada de outros universos. Responda em JSON: {"moeda":string,"atributos":[4 nomes curtos, nesta ordem: reserva de energia; o que domina técnicas; força do corpo; resistência ou defesa],"itens":[25 a 35 itens: {"nome":string,"desc":string curta,"categoria":uma destas: "Armas","Armaduras","Artefatos","Pergaminhos de técnicas","Consumíveis","Ferramentas","preco":inteiro de 20 a 3000,"energia":inteiro 0 a 40,"vida":inteiro 0 a 35,"consumivel":boolean,"unico":boolean (arma ou relíquia famosa, que só se acha na história)}]}. REGRA OBRIGATÓRIA: nunca gere atributos iguais; os 4 precisam ter nomes e funções diferentes, sem sinônimos. Traga pelo menos 4 itens em cada categoria, todos ligados a este mundo. O nome dos pergaminhos deve ser "Pergaminho: nome da técnica".\n\n'+JSON.stringify({nome:w.nome,genero:w.genero,desc:w.desc,epoca:w.epoca}));
+  const n=await gemini('Adapte um RPG em português ao universo abaixo, fiel ao cânone e à época, sem nada de outros universos. Responda em JSON: {"moeda":string,"atributos":[4 nomes curtos, nesta ordem: reserva de energia; o que domina técnicas; força do corpo; resistência ou defesa],"itens":[25 a 35 itens: {"nome":string,"desc":string curta,"categoria":uma destas: "Armas","Armaduras","Artefatos","Pergaminhos de técnicas","Consumíveis","Ferramentas","preco":inteiro de 20 a 3000,"energia":inteiro 0 a 40,"vida":inteiro 0 a 35,"consumivel":boolean,"unico":boolean (arma ou relíquia famosa, que só se acha na história)}]}. REGRA OBRIGATÓRIA: nunca gere atributos iguais; os 4 precisam ter nomes e funções diferentes, sem sinônimos. Traga pelo menos 4 itens em cada categoria, todos ligados a este mundo. O nome dos pergaminhos deve ser "Pergaminho: nome da técnica".',JSON.stringify({nome:w.nome,genero:w.genero,desc:w.desc,epoca:w.epoca}));
   let at=(n.atributos||[]).map(x=>String(x).replace(/[<>"&]/g,'').trim()).filter(Boolean);at=at.filter((a,i)=>at.findIndex(b=>limpa(b)===limpa(a))===i);if(w.tema)at=w.tema.atributos;
   const itens=(n.itens||[]).filter(x=>x?.nome).map(x=>({nome:esc(String(x.nome)),desc:esc(String(x.desc||'')),categoria:CATS.includes(x.categoria)?x.categoria:x.consumivel?CATS[4]:CATS[5],preco:Math.max(20,Math.min(3000,Math.round(+x.preco)||50)),energia:Math.max(0,Math.min(40,+x.energia||0)),vida:Math.max(0,Math.min(35,+x.vida||0)),consumivel:!!x.consumivel,unico:!!x.unico}));
   if(at.length!==4||!itens.length)throw Error('resposta incompleta');
@@ -754,8 +754,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-26.7';
-const NOVIDADES=['Botão de avisos 🔔 no menu principal','Avisos de atualização na barra do celular (ative no menu principal)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+const VERSAO='2026-12-26.8';
+const NOVIDADES=['Correção: busca de itens e memórias na história, e adaptação de outros mundos','Botão de avisos 🔔 no menu principal','Avisos de atualização na barra do celular (ative no menu principal)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
