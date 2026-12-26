@@ -700,7 +700,27 @@ async function falar(texto,b){
  else if(typeof speechSynthesis!=='undefined'){const u=new SpeechSynthesisUtterance(texto);u.lang='pt-BR';u.onend=u.onerror=fim;b.textContent='⏹ Parar (voz do aparelho)';speechSynthesis.speak(u)}
  else b.textContent='Voz indisponível'
 }
-home();if(typeof window!=='undefined')carregar();
+// A cada atualização: mude a VERSAO e a lista NOVIDADES
+const VERSAO='2026-12-26.1';
+const NOVIDADES=['3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+function janela(titulo,corpo,botao,acao){
+ if(document.getElementById('nov'))return;
+ const d=document.createElement('div');d.id='nov';
+ d.style.cssText='position:fixed;inset:0;z-index:999;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px';
+ d.innerHTML=`<div class="card" style="max-height:85vh;overflow:auto;max-width:420px;width:100%;background:#14111c"><h2>${titulo}</h2>${corpo}<button class="p" id="novok">${botao}</button></div>`;
+ document.body.appendChild(d);document.getElementById('novok').onclick=()=>{d.remove();acao()}}
+function novidades(){
+ try{const v=localStorage.getItem('worldmind.versao');if(v===VERSAO)return;
+  const marcar=()=>localStorage.setItem('worldmind.versao',VERSAO);
+  if(!v&&!localStorage.getItem(KEY))return marcar();
+  janela('🎉 O jogo foi atualizado!',`<p>O que há de novo:</p><ul>${NOVIDADES.map(x=>`<li>${x}</li>`).join('')}</ul>`,'Entendi',marcar)}catch(e){}}
+let ultimaBusca=0;
+async function procurarAtualizacao(){
+ if(Date.now()-ultimaBusca<6e5)return;ultimaBusca=Date.now();
+ try{const t=await(await fetch(location.href,{cache:'no-cache'})).text(),m=t.match(/const VERSAO='([^']+)'/);
+  if(m&&m[1]!==VERSAO)janela('🔄 Há uma nova versão','<p>Reinicie o jogo para usar a atualização. Seus mundos salvos continuam.</p>','Reiniciar o jogo',()=>location.reload())}catch(e){}}
+home();if(typeof window!=='undefined')carregar();novidades();procurarAtualizacao();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)procurarAtualizacao()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
