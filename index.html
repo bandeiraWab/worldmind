@@ -76,6 +76,11 @@ function pintura(src,pontos,nome,extra=''){
  document.body.className='pintado'
 }
 function home(){
+ setTimeout(()=>{const q=document.querySelector('.quadro');if(!q||!document.getElementById('new')||document.getElementById('sino'))return;
+  const b=document.createElement('button');b.type='button';b.id='sino';
+  b.textContent=temAviso()&&Notification.permission==='granted'?'🔔 Avisos ligados':'🔔 Ligar avisos';
+  b.style.cssText='all:unset;position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;z-index:20;padding:8px 12px;border-radius:20px;background:#111c;border:1px solid #d4a94a;color:#ffd77a;font-size:14px';
+  b.onclick=()=>ligarAvisos(b);q.append(b)});
  const u=data.worlds.find(w=>w.id===data.ult)||data.worlds[0];
  pintura(ARTE_MENU,'<button class="ponto" id="go" style="left:14.9%;top:55.2%;width:70.7%;height:7.1%" aria-label="go"></button><button class="ponto" id="new" style="left:16.5%;top:63.6%;width:67.0%;height:5.7%" aria-label="new"></button><button class="ponto" id="cfg" style="left:16.5%;top:70.3%;width:67.0%;height:5.7%" aria-label="cfg"></button><button class="ponto" id="about" style="left:16.5%;top:77.1%;width:67.0%;height:5.7%" aria-label="about"></button><button class="ponto" id="sair" style="left:16.5%;top:83.8%;width:67.0%;height:5.8%" aria-label="sair"></button><button class="ponto" id="list" style="left:1.1%;top:0.6%;width:45.7%;height:7.1%" aria-label="list"></button>',u?u.pj.nome:'Usuário');
  on('go',list);on('new',list);on('cfg',config);on('list',list);
@@ -183,8 +188,8 @@ function mais(w){
  show(`<h1>${esc(w.nome)}</h1><button class="w" id="inv">🎒 Inventário</button><button class="w" id="lj">🛒 Loja</button><button class="w" id="ms">📜 Missões${nova}</button><button class="w" id="mm">📖 Memórias</button><button class="w" id="ix">📕 Índice</button><button class="w" id="aj">⚙️ Configurações</button>`);
  nav(w,4);on('inv',()=>loja(w,true));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('aj',()=>ajustes(w))}
 function ajustes(w){
- show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="avi">🔔 Avisos no celular</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
- nav(w,4);on('volta',()=>mais(w));on('avi',e=>ligarAvisos(e.target));on('cp',()=>capitulos(w));
+ show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
+ nav(w,4);on('volta',()=>mais(w));on('cp',()=>capitulos(w));
  on('sv',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}try{localStorage.setItem(PONTO+w.id,JSON.stringify(w));b.textContent='Jogo salvo ✓'}catch(x){b.textContent='Sem espaço para salvar'}});
  on('ld',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
   let g=null;try{g=JSON.parse(localStorage.getItem(PONTO+w.id))}catch(x){}
@@ -749,8 +754,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-26.5';
-const NOVIDADES=['Avisos de atualização na barra do celular (ative em Configurações)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+const VERSAO='2026-12-26.7';
+const NOVIDADES=['Botão de avisos 🔔 no menu principal','Avisos de atualização na barra do celular (ative no menu principal)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
