@@ -79,7 +79,7 @@ function home(){
  const u=data.worlds.find(w=>w.id===data.ult)||data.worlds[0];
  pintura(ARTE_MENU,'<button class="ponto" id="go" style="left:14.9%;top:55.2%;width:70.7%;height:7.1%" aria-label="go"></button><button class="ponto" id="new" style="left:16.5%;top:63.6%;width:67.0%;height:5.7%" aria-label="new"></button><button class="ponto" id="cfg" style="left:16.5%;top:70.3%;width:67.0%;height:5.7%" aria-label="cfg"></button><button class="ponto" id="about" style="left:16.5%;top:77.1%;width:67.0%;height:5.7%" aria-label="about"></button><button class="ponto" id="sair" style="left:16.5%;top:83.8%;width:67.0%;height:5.8%" aria-label="sair"></button><button class="ponto" id="list" style="left:1.1%;top:0.6%;width:45.7%;height:7.1%" aria-label="list"></button>',u?u.pj.nome:'Usuário');
  on('go',list);on('new',list);on('cfg',config);on('list',list);
- on('about',()=>{show('<h1>Sobre</h1><p class="card">WorldMind é um RPG narrativo com IA. Você escreve o que faz, o mundo responde e a sua pontaria decide os riscos.</p><button id="back">Voltar</button>');on('back',home)});
+ on('about',()=>{show(`<h1>Sobre</h1><div class="card"><p><b>WorldMind</b> é um RPG narrativo com IA. Você escreve o que faz, o mundo responde e a sua pontaria decide os riscos.</p><p>🌍 <b>Seu mundo:</b> escolha um universo ou invente o seu.</p><p>🧑 <b>Seu personagem:</b> monte a aparência e escolha ou sorteie traços.</p><p>💪 <b>Evolução:</b> ganhe 3 pontos por nível e libere novas habilidades.</p><p>🎒 <b>Loja:</b> armas, armaduras, artefatos e pergaminhos de técnicas.</p><p>⭐ <b>Sua história:</b> conclua missões, ganhe fama e acompanhe sua crônica.</p><p class="s">Para a IA narrar, coloque sua chave do Gemini nas Configurações. Seus mundos ficam salvos neste aparelho.</p><p><b>Criado por:</b> Paulo Bandeira</p><p class="s">Versão ${VERSAO}</p></div><button id="back">Voltar</button>`);on('back',home)});
  on('sair',()=>{try{window.close();ac&&ac.suspend()}catch(e){}show('<h1 class="logo">Até logo</h1><p class="c">Seu progresso está salvo. Pode fechar o app.</p><button id="back">Voltar ao jogo</button>');on('back',home)})
 }
 const PONTO='worldmind.salvo.';let vaga=0;
@@ -701,8 +701,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-26.1';
-const NOVIDADES=['3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+const VERSAO='2026-12-26.3';
+const NOVIDADES=['Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
