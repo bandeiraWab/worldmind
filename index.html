@@ -183,8 +183,8 @@ function mais(w){
  show(`<h1>${esc(w.nome)}</h1><button class="w" id="inv">🎒 Inventário</button><button class="w" id="lj">🛒 Loja</button><button class="w" id="ms">📜 Missões${nova}</button><button class="w" id="mm">📖 Memórias</button><button class="w" id="ix">📕 Índice</button><button class="w" id="aj">⚙️ Configurações</button>`);
  nav(w,4);on('inv',()=>loja(w,true));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('aj',()=>ajustes(w))}
 function ajustes(w){
- show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
- nav(w,4);on('volta',()=>mais(w));on('cp',()=>capitulos(w));
+ show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="avi">🔔 Avisos no celular</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
+ nav(w,4);on('volta',()=>mais(w));on('avi',e=>ligarAvisos(e.target));on('cp',()=>capitulos(w));
  on('sv',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}try{localStorage.setItem(PONTO+w.id,JSON.stringify(w));b.textContent='Jogo salvo ✓'}catch(x){b.textContent='Sem espaço para salvar'}});
  on('ld',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
   let g=null;try{g=JSON.parse(localStorage.getItem(PONTO+w.id))}catch(x){}
@@ -749,8 +749,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-26.3';
-const NOVIDADES=['Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+const VERSAO='2026-12-26.5';
+const NOVIDADES=['Avisos de atualização na barra do celular (ative em Configurações)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
@@ -763,9 +763,18 @@ function novidades(){
   if(!v&&!localStorage.getItem(KEY))return marcar();
   janela('🎉 O jogo foi atualizado!',`<p>O que há de novo:</p><ul>${NOVIDADES.map(x=>`<li>${x}</li>`).join('')}</ul>`,'Entendi',marcar)}catch(e){}}
 let ultimaBusca=0;
+const temAviso=()=>'Notification' in window&&'serviceWorker' in navigator;
+async function avisarCelular(titulo,texto){try{if(!temAviso()||Notification.permission!=='granted')return;(await navigator.serviceWorker.ready).showNotification(titulo,{body:texto,tag:'versao'})}catch(e){}}
+async function ligarAvisos(bt){
+ if(!temAviso()){bt.textContent='Este navegador não permite avisos';return}
+ if(await Notification.requestPermission()!=='granted'){bt.textContent='Permissão negada: libere nas opções do site';return}
+ try{const r=await navigator.serviceWorker.ready;await r.periodicSync?.register('versao',{minInterval:432e5})}catch(e){}
+ bt.textContent='🔔 Avisos ligados ✓';avisarCelular('WorldMind','Os avisos de atualização estão ligados.')}
+try{caches.open('wm-versao').then(c=>c.put('v',new Response(VERSAO)))}catch(e){}
 async function procurarAtualizacao(){
  if(Date.now()-ultimaBusca<6e5)return;ultimaBusca=Date.now();
  try{const t=await(await fetch(location.href,{cache:'no-cache'})).text(),m=t.match(/const VERSAO='([^']+)'/);
+  if(m&&m[1]!==VERSAO)avisarCelular('🔄 WorldMind atualizado','Toque para abrir a versão nova.');
   if(m&&m[1]!==VERSAO)janela('🔄 Há uma nova versão','<p>Reinicie o jogo para usar a atualização. Seus mundos salvos continuam.</p>','Reiniciar o jogo',()=>location.reload())}catch(e){}}
 home();if(typeof window!=='undefined')carregar();novidades();procurarAtualizacao();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)procurarAtualizacao()});
