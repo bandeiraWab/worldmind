@@ -91,7 +91,7 @@ const PONTO='worldmind.salvo.';let vaga=0;
 const livre=()=>{let i=0;while(data.worlds.some(w=>w.slot===i))i++;return i};
 function list(){
  data.worlds.forEach(w=>{if(w.slot===undefined)w.slot=livre()});
- const n=Math.max(2,...data.worlds.map(w=>w.slot+1));
+ const n=Math.max(6,...data.worlds.map(w=>w.slot+1));
  const v=Array.from({length:n},(_,i)=>data.worlds.find(w=>w.slot===i));
  show(`<h1 class="c">Escolha o mundo</h1>${v.map((w,i)=>`<button class="w" id="w${i}">Slot ${i+1}: ${w?esc(w.nome)+' ('+esc(w.pj.nome)+')':'+ Novo mundo'}</button>`).join('')}<button id="back">Voltar</button>`);
  v.forEach((w,i)=>on('w'+i,()=>{if(w)view(w);else{vaga=i;form()}}));on('back',home)
@@ -754,8 +754,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-26.9';
-const NOVIDADES=['O narrador lembra mais cenas e segue melhor a história','Correção: busca de itens e memórias na história, e adaptação de outros mundos','Botão de avisos 🔔 no menu principal','Avisos de atualização na barra do celular (ative no menu principal)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
+const VERSAO='2026-12-26.10';
+const NOVIDADES=['Agora são 6 espaços para criar mundos','O narrador lembra mais cenas e segue melhor a história','Correção: busca de itens e memórias na história, e adaptação de outros mundos','Botão de avisos 🔔 no menu principal','Avisos de atualização na barra do celular (ative no menu principal)','Nova aba Memórias: a vida do personagem, que o narrador consulta','Novo Índice de tudo o que o personagem descobriu','Itens conseguidos na história agora entram no inventário','Vida, chakra e moedas no topo da tela','Correção: quem não está lutando pode ser retirado do confronto','Tela Sobre atualizada','3 pontos de atributo por nível e habilidades para desbloquear','Painel novo, número de Combate, Fama e Crônica','Traços e aparência na criação do personagem','Mundos novos preparados pela IA, com tela de carregamento','Loja separada em armas, armaduras, artefatos, pergaminhos, consumíveis e ferramentas','Correção da loja vazia e de atributos com habilidades repetidas'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
