@@ -67,11 +67,63 @@ body[data-obra]:not([data-obra=""]) :is(#lua,#halo){display:none}
 <script>
 const KEY='worldmind.v1', m=document.getElementById('m');
 const ATTR={Esporte:['Fôlego','Chute','Físico','Visão de jogo'],Ninja:['Chakra','Ninjutsu','Taijutsu','Genjutsu','Controle de chakra'],'Fantasia medieval':['Mana','Força','Destreza','Inteligência'],'Ficção científica':['Energia','Tecnologia','Pontaria','Intelecto'],'Apocalipse zumbi':['Fôlego','Força','Sobrevivência','Sangue-frio'],'Cultivo e artes marciais':['Qi','Corpo','Técnica','Compreensão'],'Super-heróis':['Energia','Poder','Agilidade','Vontade'],Piratas:['Fôlego','Força','Navegação','Vontade'],Original:['Energia','Corpo','Mente','Presença']};
-let data={worlds:[]}, locked=false, aviso='';
-try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(!valid(d))throw 0;data=d}}
+let data={worlds:[]}, locked=false, aviso='', dadosSalvos, temDadosSalvos=false;
+try{const raw=localStorage.getItem(KEY);if(raw){dadosSalvos=JSON.parse(raw);temDadosSalvos=true}}
 catch(e){locked=true;aviso='Não consegui ler os dados salvos. Para não apagar nada, o salvamento está desligado. Restaure um backup para continuar.'}
-function valid(d){return d&&Array.isArray(d.worlds)&&d.worlds.every(w=>w&&w.id&&w.nome&&ATTR[w.genero]&&w.pj)}
-function save(){if(locked)return false;try{localStorage.setItem(KEY,JSON.stringify(data));aviso='';return true}catch(e){aviso='O aparelho recusou o salvamento. Copie um backup antes de fechar.';return false}}
+const objeto=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const possui=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+function completarMundo(w){
+ if(!objeto(w)||!w.id||typeof w.nome!=='string'||!w.nome.trim()||!ATTR[w.genero]||!objeto(w.pj))throw Error('Mundo inválido');
+ const texto=(o,k,v)=>{if(!possui(o,k))o[k]=v;if(typeof o[k]!=='string')throw Error('Campo inválido: '+k)};
+ const lista=(o,k)=>{if(!possui(o,k))o[k]=[];if(!Array.isArray(o[k]))throw Error('Campo inválido: '+k)};
+ const registro=(o,k)=>{if(!possui(o,k))o[k]={};if(!objeto(o[k]))throw Error('Campo inválido: '+k)};
+ for(const [k,v] of Object.entries({desc:'',epoca:'',dif:'Normal',estilo:'Equilibrado',ritmo:'Média'}))texto(w,k,v);
+ for(const k of ['nome','idade','origem','desc'])texto(w.pj,k,'');
+ if(!possui(w.pj,'attr'))w.pj.attr=Object.fromEntries(ATTR[w.genero].map(a=>[a,10]));
+ if(!objeto(w.pj.attr)||Object.entries(w.pj.attr).some(([k,v])=>!k||typeof v!=='number'||!Number.isFinite(v)))throw Error('Atributos inválidos');
+ for(const a of [...ATTR[w.genero],'Aura assassina',...(w.genero==='Ninja'?['Controle de chakra']:[])])if(!possui(w.pj.attr,a))w.pj.attr[a]=10;
+ if(possui(w.pj,'tracos')&&!Array.isArray(w.pj.tracos))throw Error('Traços inválidos');
+ for(const k of ['log','fatos','tec','ganchos','miss','cap','cal','bast','not','pessoas','perm','mem','cron','ev'])lista(w,k);
+ registro(w,'estado');registro(w,'inv');registro(w,'extras');
+ if(!possui(w,'xp'))w.xp=0;if(!Number.isFinite(w.xp))throw Error('Experiência inválida');
+ if(!possui(w,'gastos'))w.gastos=0;if(!Number.isFinite(w.gastos))throw Error('Pontos gastos inválidos');
+ if(!possui(w,'fama'))w.fama=0;if(!Number.isFinite(w.fama))throw Error('Fama inválida');
+ if(!possui(w,'ryo'))w.ryo=300;if(!Number.isFinite(w.ryo))throw Error('Dinheiro inválido');
+ if(!possui(w,'rec'))recursos(w);
+ registro(w,'rec');
+ if(!possui(w.rec,'vida'))w.rec.vida=maxV(w);if(!Number.isFinite(w.rec.vida))throw Error('Vida inválida');
+ if(!possui(w.rec,'en'))w.rec.en=maxE(w);if(!Number.isFinite(w.rec.en))throw Error('Energia inválida');
+ if(!possui(w.rec,'ferido'))w.rec.ferido='';if(typeof w.rec.ferido!=='string')throw Error('Ferimento inválido');
+ if(w.tema!=null){
+  if(!objeto(w.tema))throw Error('Tema inválido');
+  if(!possui(w.tema,'atributos'))w.tema.atributos=Object.keys(w.pj.attr).filter(a=>a!=='Aura assassina'&&a!=='Controle de chakra'&&a!=='Controle da bijuu').slice(0,4);
+  if(!Array.isArray(w.tema.atributos)||w.tema.atributos.length!==4||w.tema.atributos.some(a=>typeof a!=='string'||!a.trim()))throw Error('Atributos do tema inválidos');
+  for(const a of w.tema.atributos)if(!possui(w.pj.attr,a))w.pj.attr[a]=10;
+  if(!possui(w.tema,'papel'))w.tema.papel={[w.tema.atributos[1]]:'custo',[w.tema.atributos[2]]:'vida',[w.tema.atributos[3]]:'defesa'};
+  if(!objeto(w.tema.papel))throw Error('Funções do tema inválidas');
+  if(possui(w.tema,'itens')&&!Array.isArray(w.tema.itens))throw Error('Itens do tema inválidos');
+ }
+ if(w.pend!=null&&!objeto(w.pend))throw Error('Ação pendente inválida');
+ if(w.opo!=null&&!objeto(w.opo))throw Error('Oponente inválido');
+ if(w.marc!=null){
+  if(!objeto(w.marc))throw Error('Marcos inválidos');
+  if(!possui(w.marc,'n'))w.marc.n=nivel(w);
+  if(!Number.isFinite(w.marc.n))throw Error('Nível dos marcos inválido');
+  if(!possui(w.marc,'f'))w.marc.f=[];
+  if(!Array.isArray(w.marc.f))throw Error('Feitos dos marcos inválidos')
+ }
+ return w
+}
+function normalizarDados(d){
+ if(!objeto(d)||!Array.isArray(d.worlds))throw Error('Dados inválidos');
+ d.worlds.forEach(completarMundo);
+ return d
+}
+function save(){
+ if(locked)return false;
+ try{normalizarDados(data)}catch(e){aviso='Os dados do mundo estão incompletos ou inválidos. Restaure um backup válido para continuar.';return false}
+ try{localStorage.setItem(KEY,JSON.stringify(data));aviso='';return true}catch(e){aviso='O aparelho recusou o salvamento. Copie um backup antes de fechar.';return false}
+}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tela=null;const busy=new Set();
 const OBRAS=[['op',/one ?piece/i],['jjk',/jujutsu/i],['bl',/blue ?lock/i],['db',/dragon ?ball/i],['aot',/attack on titan|shingeki/i]];
@@ -212,8 +264,8 @@ function ajustes(w){
  nav(w,4);on('volta',()=>mais(w));on('cp',()=>capitulos(w));
  on('sv',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}try{localStorage.setItem(PONTO+w.id,JSON.stringify(w));b.textContent='Jogo salvo ✓'}catch(x){b.textContent='Sem espaço para salvar'}});
  on('ld',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
-  let g=null;try{g=JSON.parse(localStorage.getItem(PONTO+w.id))}catch(x){}
-  if(!g||!valid({worlds:[g]})){b.textContent='Nenhum jogo salvo neste slot';return}
+  let g=null;try{g=JSON.parse(localStorage.getItem(PONTO+w.id));normalizarDados({worlds:[g]})}catch(x){g=null}
+  if(!g){b.textContent='Nenhum jogo salvo neste slot';return}
   if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo: o progresso atual será trocado';return}
   g.slot=w.slot;data.worlds[data.worlds.findIndex(x=>x.id===w.id)]=g;save();view(g)});
  on('ia',async e=>{const b=e.target;if(b.dataset.ok)return;b.dataset.ok=1;b.textContent='Preenchendo…';try{await preencher(w);save();b.textContent='Abas preenchidas'}catch(x){b.textContent=x.message;delete b.dataset.ok}});on('ed',()=>form(w));on('cfg',config);on('menu',home);
@@ -326,7 +378,7 @@ function backup(){
  show(`<h1>Backup</h1><p>Copie o texto e guarde em suas notas. Para restaurar, cole o texto aqui. Restaurar substitui todos os mundos.</p><textarea id="t" rows="10" aria-label="Texto do backup">${locked?'':esc(JSON.stringify(data))}</textarea><button class="p" id="cp">Copiar</button><button id="rs">Restaurar</button><button id="back">Voltar</button>`);
  const t=document.getElementById('t');
  on('cp',async e=>{try{await navigator.clipboard.writeText(t.value);if(!locked){data.worlds.forEach(w=>w.bkp=w.log?.length||0);save()}e.target.textContent='Copiado'}catch(x){t.select();e.target.textContent='Selecionado: copie pelo menu'}});
- on('rs',()=>{try{const d=JSON.parse(t.value);if(!valid(d))throw 0;data=d;locked=false;aviso='';save();home()}catch(x){aviso='Esse texto não é um backup válido. Cole o backup inteiro.';backup();aviso=''}});
+ on('rs',()=>{try{const d=normalizarDados(JSON.parse(t.value));data=d;locked=false;aviso='';save();home()}catch(x){aviso='Esse texto não é um backup válido. Cole o backup inteiro.';backup();aviso=''}});
  on('back',home)
 }
 const IA='worldmind.ia';
@@ -945,6 +997,10 @@ async function procurarAtualizacao(){
  try{const t=await(await fetch(location.href,{cache:'no-cache'})).text(),m=t.match(/const VERSAO='([^']+)'/);
   if(m&&m[1]!==VERSAO)avisarCelular('🔄 WorldMind atualizado','Toque para abrir a versão nova.');
   if(m&&m[1]!==VERSAO)janela('🔄 Há uma nova versão','<p>Reinicie o jogo para usar a atualização. Seus mundos salvos continuam.</p>','Reiniciar o jogo',()=>location.reload())}catch(e){}}
+if(temDadosSalvos&&!locked){
+ try{const antes=JSON.stringify(dadosSalvos);data=normalizarDados(dadosSalvos);if(JSON.stringify(data)!==antes)save()}
+ catch(e){locked=true;aviso='Não consegui validar os dados salvos. Para não apagar nada, o salvamento está desligado. Restaure um backup para continuar.'}
+}
 home();if(typeof window!=='undefined')carregar();novidades();procurarAtualizacao();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)procurarAtualizacao()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
