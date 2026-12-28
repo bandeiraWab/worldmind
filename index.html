@@ -77,8 +77,51 @@ body[data-obra]:not([data-obra=""]) :is(#lua,#halo){display:none}
 const KEY='worldmind.v1', m=document.getElementById('m');
 const ATTR={Esporte:['Fôlego','Chute','Físico','Visão de jogo'],Ninja:['Chakra','Ninjutsu','Taijutsu','Genjutsu','Controle de chakra'],'Fantasia medieval':['Mana','Força','Destreza','Inteligência'],'Ficção científica':['Energia','Tecnologia','Pontaria','Intelecto'],'Apocalipse zumbi':['Fôlego','Força','Sobrevivência','Sangue-frio'],'Cultivo e artes marciais':['Qi','Corpo','Técnica','Compreensão'],'Super-heróis':['Energia','Poder','Agilidade','Vontade'],Piratas:['Fôlego','Força','Navegação','Vontade'],Original:['Energia','Corpo','Mente','Presença']};
 let data={worlds:[]}, locked=false, aviso='', dadosSalvos, temDadosSalvos=false;
-try{const raw=localStorage.getItem(KEY);if(raw){dadosSalvos=JSON.parse(raw);temDadosSalvos=true}}
-catch(e){locked=true;aviso='Não consegui ler os dados salvos. Para não apagar nada, o salvamento está desligado. Restaure um backup para continuar.'}
+// Armazenamento: o IndexedDB é o principal; o localStorage continua como reserva enquanto couber.
+const PONTO='worldmind.salvo.',MARCA='worldmind.idbnovo';
+let db=null,pronto=false,semReserva=false,invalido=false;
+function abrirDB(){return new Promise((ok,falha)=>{
+ const fim=setTimeout(()=>falha(Error('demorou')),5000),r=indexedDB.open('worldmind',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('d');
+ r.onsuccess=()=>{clearTimeout(fim);r.result.onversionchange=()=>r.result.close();ok(r.result)};
+ r.onerror=()=>{clearTimeout(fim);falha(r.error)}})}
+function idb(modo,f){return new Promise((ok,falha)=>{
+ const t=db.transaction('d',modo),r=f(t.objectStore('d'));
+ t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>falha(t.error)})}
+const idbLer=k=>idb('readonly',o=>o.get(k)),idbGravar=(k,v)=>idb('readwrite',o=>o.put(v,k)),idbApagar=k=>idb('readwrite',o=>o.delete(k));
+const local=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const interpretar=t=>{try{return JSON.parse(t)}catch(e){return null}};
+// Entre a reserva e o IndexedDB, vale a cópia mais nova; no empate, a reserva.
+function maisNova(a,b,campo){const x=interpretar(a),y=interpretar(b);if(!y)return a||b;if(!x)return b;return (y[campo]||0)>(x[campo]||0)?b:a}
+async function lerArmazenado(){
+ const antigo=local(KEY);let novo=null;
+ try{db=await abrirDB();novo=await idbLer(KEY)}
+ catch(e){db=null;if(local(MARCA)==='1')throw Error('Não consegui abrir a cópia mais nova dos seus mundos. Feche o jogo por completo e abra de novo.');return antigo}
+ const raw=maisNova(antigo,novo,'rev')||null;
+ try{
+  if(raw&&raw!==novo){await idbGravar(KEY,raw);if(await idbLer(KEY)!==raw)throw Error('cópia diferente')}
+  for(const k of Object.keys(localStorage).filter(k=>k.startsWith(PONTO))){
+   const v=local(k),n=await idbLer(k);if(maisNova(v,n,'salvoEm')!==n)await idbGravar(k,v)}
+  if(local(MARCA)===null)localStorage.setItem(MARCA,'0');
+ }catch(e){if(raw!==novo)db=null}
+ return raw
+}
+async function gravarPonto(w){
+ const s=JSON.stringify({...w,salvoEm:Date.now()});let ok=false;
+ try{localStorage.setItem(PONTO+w.id,s);ok=true}catch(e){}
+ if(db)try{await idbGravar(PONTO+w.id,s);ok=true}catch(e){}
+ return ok
+}
+async function lerPonto(id){
+ let n=null;if(db)try{n=await idbLer(PONTO+id)}catch(e){}
+ return interpretar(maisNova(local(PONTO+id),n,'salvoEm'))
+}
+function apagarPonto(id){try{localStorage.removeItem(PONTO+id)}catch(e){}if(db)idbApagar(PONTO+id).catch(()=>{})}
+async function iniciar(){
+ try{const raw=await lerArmazenado();if(raw){dadosSalvos=JSON.parse(raw);temDadosSalvos=true}}
+ catch(e){locked=true;aviso=(e.message.startsWith('Não consegui abrir')?e.message:'Não consegui ler os dados salvos. Restaure um backup para continuar.')+' Para não apagar nada, o salvamento está desligado.'}
+ pronto=true
+}
 const objeto=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const possui=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 function completarMundo(w){
@@ -129,9 +172,15 @@ function normalizarDados(d){
  return d
 }
 function save(){
- if(locked)return false;
- try{normalizarDados(data)}catch(e){aviso='Os dados do mundo estão incompletos ou inválidos. Restaure um backup válido para continuar.';return false}
- try{localStorage.setItem(KEY,JSON.stringify(data));aviso='';return true}catch(e){aviso='O aparelho recusou o salvamento. Copie um backup antes de fechar.';return false}
+ if(locked||!pronto)return false;
+ try{normalizarDados(data);invalido=false}catch(e){invalido=true;aviso='Os dados do mundo estão incompletos ou inválidos. Restaure um backup válido para continuar.';return false}
+ data.rev=Math.max(Date.now(),(data.rev||0)+1);
+ const texto=JSON.stringify(data),recusou=()=>{aviso='O aparelho recusou o salvamento. Copie um backup antes de fechar.'};
+ let reserva=true;try{localStorage.setItem(KEY,texto)}catch(e){reserva=false}
+ semReserva=!reserva;try{if(db)localStorage.setItem(MARCA,reserva?'0':'1')}catch(e){}
+ if(db){try{idbGravar(KEY,texto).catch(()=>{if(semReserva)recusou()})}catch(e){db=null;if(!reserva){recusou();return false}}}
+ else if(!reserva){recusou();return false}
+ aviso='';return true
 }
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tela=null;const busy=new Set();
@@ -157,7 +206,7 @@ function home(){
  on('about',()=>{show(`<h1>Sobre</h1><div class="card"><p><b>WorldMind</b> é um RPG narrativo com IA. Você escreve o que faz, o mundo responde e a sua pontaria decide os riscos.</p><p>🌍 <b>Seu mundo:</b> escolha um universo ou invente o seu.</p><p>🧑 <b>Seu personagem:</b> monte a aparência e escolha ou sorteie traços.</p><p>💪 <b>Evolução:</b> ganhe 3 pontos por nível e libere novas habilidades.</p><p>🎒 <b>Loja:</b> armas, armaduras, artefatos e pergaminhos de técnicas.</p><p>⭐ <b>Sua história:</b> conclua missões, ganhe fama e acompanhe sua crônica.</p><p class="s">Para a IA narrar, coloque sua chave do Gemini nas Configurações. Seus mundos ficam salvos neste aparelho.</p><p><b>Criado por:</b> Paulo Bandeira</p><p class="s">Versão ${VERSAO}</p></div><button id="back">Voltar</button>`);on('back',home)});
  on('sair',()=>{try{window.close();ac&&ac.suspend()}catch(e){}show('<h1 class="logo">Até logo</h1><p class="c">Seu progresso está salvo. Pode fechar o app.</p><button id="back">Voltar ao jogo</button>');on('back',home)})
 }
-const PONTO='worldmind.salvo.';let vaga=0;
+let vaga=0;
 const livre=()=>{let i=0;while(data.worlds.some(w=>w.slot===i))i++;return i};
 function list(){
   document.body.dataset.obra='';
@@ -205,16 +254,65 @@ function nav(w,atual){
  const R=recursos(w),mini=(n,v,x,cor)=>`<div style="flex:1;min-width:0;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden">${n} ${v}/${x}<div style="height:7px;background:#333;border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.min(100,v/x*100)}%;background:${cor}"></div></div></div>`;
  m.insertAdjacentHTML('afterbegin','<style>.vc{display:none}</style><div style="height:48px"></div>');
  m.insertAdjacentHTML('beforeend',`<div style="position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;background:#0b0914ee;border-bottom:1px solid #d4a94a;pointer-events:none">${mini('❤️ Vida',R.vida,maxV(w),'#d9534f')}${mini('🔷 '+esc(energia(w)),R.en,maxE(w),'#4aa3ff')}<b style="color:#ffd77a;font-size:14px;white-space:nowrap">💰 ${bolsa(w).ryo} ${moeda(w)}</b></div>`);
- const t=[['◈','Mundo',play],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
- m.insertAdjacentHTML('beforeend',`<nav>${t.map(([i,n],k)=>`<button id="n${k}" class="${k===atual?'p':''}">${i}<br>${n}</button>`).join('')}</nav>`);
+ const t=[['🗺','Mundo',mapa],['◈','História',play],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
+ m.insertAdjacentHTML('beforeend',`<nav>${t.map(([i,n],k)=>`<button id="n${k}" class="${k===atual+1?'p':''}">${i}<br>${n}</button>`).join('')}</nav>`);
  t.forEach((x,k)=>on('n'+k,()=>x[2](w)))
+}
+// Aba Mundo. Posições em pixels da imagem original (736 x 787); palavras servem para reconhecer o local da história.
+const LUGARES=[['konoha','Konoha',417,284,'konoha|folha|pais do fogo'],['suna','Sunagakure',255,443,'suna|areia|pais do vento|deserto'],['iwa','Iwagakure',270,171,'iwagakure|vila da pedra|pais da terra'],['kumo','Kumogakure',512,177,'kumo|nuvem|relampago|trovao'],['kiri','Kirigakure',615,297,'kiri|nevoa|pais da agua'],['ame','Amegakure',280,281,'amegakure|vila da chuva|pais da chuva'],['kusa','Kusagakure',292,261,'kusa|pais da grama'],['taki','Takigakure',316,219,'takigakure|pais da cachoeira'],['oto','Vila do Som',392,226,'otogakure|vila do som|pais do som'],['aguas','País das Fontes Termais',455,252,'fontes termais|aguas termais'],['ondas','País das Ondas',508,334,'pais das ondas'],['uzu','Uzushiogakure',491,318,'uzushio|redemoinho'],['cha','País do Chá',394,512,'pais do cha'],['arroz','País do Arroz',478,444,'pais do arroz'],['myoboku','Monte Myoboku',697,200,'myoboku'],['mar','País do Mar',522,643,'pais do mar'],['ceu','País do Céu',655,740,'pais do ceu']];
+const semAcento=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const regiaoIA=()=>`\n\nMAPA: dentro de "estado", inclua também "regiao" com o código do lugar onde o protagonista ESTÁ ao fim da cena (não para onde pretende ir): ${LUGARES.map(l=>l[0]+'='+l[1]).join(', ')}. Se estiver em outro lugar ou no meio do caminho, use "".`;
+function ondeEstou(w){
+ const txt=semAcento(w.estado?.local);
+ if(w.mapa&&w.mapa.local===txt)return w.mapa.id;
+ if(LUGARES.some(l=>l[0]===w.estado?.regiao))return w.estado.regiao;
+ // Sem região da IA: vale o lugar citado primeiro no texto.
+ let achado=null,pos=Infinity;for(const l of LUGARES){const i=txt.search(new RegExp('\\b('+l[4]+')'));if(i>=0&&i<pos){pos=i;achado=l[0]}}
+ return achado||w.mapa?.id||null
+}
+// Vilas ocultas: fora da sua vila de origem, são território estrangeiro.
+const VILAS=['konoha','suna','iwa','kumo','kiri','ame','kusa','taki','oto','uzu'];
+function riscos(w,id,dias){
+ const origem=semAcento(w.pj.origem),casa=LUGARES.find(l=>VILAS.includes(l[0])&&new RegExp('\\b('+l[4]+')').test(origem))?.[0];
+ const r=[];if(casa&&VILAS.includes(id)&&id!==casa)r.push('território estrangeiro, que pode ser hostil');if(dias>=4)r.push('viagem longa');
+ return{r,semCasa:!casa&&VILAS.includes(id)}
+}
+function mapa(w){
+ if(!ehNaruto(w)){show(`<h1 class="c">Mundo</h1><p class="card">O mapa deste universo ainda está em desenvolvimento.</p>`);nav(w,-1);return}
+ const aqui=ondeEstou(w),eu=LUGARES.find(l=>l[0]===aqui);
+ show(`<h1 class="c">Mundo</h1><p class="s c">${eu?'📍 Você está em <b>'+eu[1]+'</b>':'📍 Toque no lugar onde você está'}${w.estado?.local?'<br>'+esc(w.estado.local):''}</p>
+ <div style="position:relative"><div id="vis" style="position:relative;overflow:hidden;touch-action:none;height:58vh;border:1px solid #d4a94a;border-radius:12px;background:#1668b0"><div id="camada" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0"><img id="img" src="mapa.jpg" alt="Mapa do mundo ninja" draggable="false" style="display:block;width:100%"><svg viewBox="0 0 736 787" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><path id="rota0" fill="none" stroke="#14101c" stroke-width="7" vector-effect="non-scaling-stroke"/><path id="rota" fill="none" stroke="#ffe27a" stroke-width="4" stroke-dasharray="9 7" vector-effect="non-scaling-stroke"/></svg>${LUGARES.map(l=>`<div role="button" tabindex="0" class="pino" data-id="${l[0]}" aria-label="${l[1]}" style="box-sizing:border-box;border-radius:50%;position:absolute;left:${l[2]/7.36}%;top:${l[3]/7.87}%;width:30px;height:30px;margin:-15px;display:flex;align-items:center;justify-content:center;font-size:24px">${l[0]===aqui?'<span style="width:22px;height:22px;border-radius:50%;background:#35e0ff;border:4px solid #fff;box-shadow:0 0 0 3px #000,0 0 14px 6px #35e0ff"></span>':'<span style="width:13px;height:13px;border-radius:50%;background:#ffc35a;border:2px solid #14101c"></span>'}</div>`).join('')}</div></div>
+ <div style="position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px"><div role="button" tabindex="0" id="mais" aria-label="Aproximar" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #d4a94a;background:#14101ce6;color:#ffd77a;font-size:24px">+</div><div role="button" tabindex="0" id="menos" aria-label="Afastar" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #d4a94a;background:#14101ce6;color:#ffd77a;font-size:24px">−</div><div role="button" tabindex="0" id="centro" aria-label="Centralizar em mim" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #d4a94a;background:#14101ce6;color:#ffd77a;font-size:24px">📍</div></div></div><div id="info"></div>`);
+ nav(w,-1);
+ const vis=document.getElementById('vis'),cam=document.getElementById('camada'),img=document.getElementById('img');
+ let z=1,x=0,y=0,moveu=false;const dedos=new Map();
+ const desenhar=()=>{const W=vis.clientWidth,H=vis.clientHeight,a=cam.offsetHeight;
+  x=Math.min(0,Math.max(W-W*z,x));y=a*z<H?0:Math.min(0,Math.max(H-a*z,y));
+  cam.style.transform=`translate(${x}px,${y}px) scale(${z})`;cam.querySelectorAll('.pino').forEach(p=>p.style.transform=`scale(${1/z})`)};
+ const ampliar=(f,cx=vis.clientWidth/2,cy=vis.clientHeight/2)=>{const n=Math.max(1,Math.min(5,z*f));x=cx-(cx-x)*n/z;y=cy-(cy-y)*n/z;z=n;desenhar()};
+ const centrar=()=>{if(eu){z=2.5;x=vis.clientWidth/2-eu[2]/736*cam.offsetWidth*z;y=vis.clientHeight/2-eu[3]/787*cam.offsetHeight*z}else{z=1;x=y=0}desenhar()};
+ img.onload=centrar;img.onerror=()=>{document.getElementById('info').innerHTML='<p class="card">Não achei o mapa. Publique o arquivo mapa.jpg junto do index.html.</p>'};
+ vis.onpointerdown=e=>{if(!dedos.size)moveu=false;dedos.set(e.pointerId,[e.clientX,e.clientY])};
+ vis.onpointermove=e=>{const a=dedos.get(e.pointerId);if(!a)return;const b=[e.clientX,e.clientY],o=[...dedos].find(d=>d[0]!==e.pointerId)?.[1];
+  if(Math.hypot(b[0]-a[0],b[1]-a[1])<4&&!moveu)return;moveu=true;dedos.set(e.pointerId,b);
+  if(o){const r=vis.getBoundingClientRect();ampliar(Math.hypot(b[0]-o[0],b[1]-o[1])/(Math.hypot(a[0]-o[0],a[1]-o[1])||1),(b[0]+o[0])/2-r.left,(b[1]+o[1])/2-r.top)}
+  else{x+=b[0]-a[0];y+=b[1]-a[1];desenhar()}};
+ vis.onpointerup=vis.onpointercancel=vis.onpointerleave=e=>dedos.delete(e.pointerId);
+ on('mais',()=>ampliar(1.5));on('menos',()=>ampliar(1/1.5));on('centro',centrar);
+ cam.querySelectorAll('.pino').forEach(p=>p.onclick=()=>{if(moveu)return;const l=LUGARES.find(l=>l[0]===p.dataset.id),dias=eu?Math.max(1,Math.round(Math.hypot(l[2]-eu[2],l[3]-eu[3])/75)):null,c=document.getElementById('info'),{r,semCasa}=riscos(w,l[0],dias);
+  c.innerHTML=`<div class="card"><b>${l[1]}</b><p>${l===eu?'Você está aqui.':dias?`Cerca de ${dias} dia(s) de viagem.`:''}</p>${l!==eu&&r.length?`<p><b>⚠️ Perigo: ${r.join('; ')}.</b></p>`:''}${l!==eu&&semCasa?'<p class="s">Para avisar sobre território inimigo, escreva sua vila na origem do personagem (em Editar mundo).</p>':''}${l===eu?'':'<button class="p" id="ir">Viajar para cá</button><button id="estou">Estou aqui</button>'}</div>`;
+  const d=eu&&l!==eu?`M${eu[2]} ${eu[3]}L${l[2]} ${l[3]}`:'';for(const i of ['rota0','rota'])document.getElementById(i).setAttribute('d',d);
+  c.scrollIntoView({block:'nearest'});if(l===eu)return;
+  on('estou',()=>{w.mapa={id:l[0],local:semAcento(w.estado?.local)};save();mapa(w)});
+  on('ir',()=>{play(w);const t=document.getElementById('act');if(t)t.value=`Quero viajar para ${l[1]}${dias?` (cerca de ${dias} dias)`:''}.${r.length?` Sei do risco: ${r.join('; ')}.`:''}`})});
+ if(eu&&w.mapa?.id!==aqui){w.mapa={id:aqui,local:semAcento(w.estado?.local)};save()}
 }
 function view(w){
   document.body.dataset.obra=obra(w);
  data.ult=w.id;save();
  const nova=(w.miss||[]).some(q=>q.status==='oferta')?' (nova)':'';
  pintura(ARTE_MUNDO,'<button class="ponto" id="go" style="left:15.9%;top:74.2%;width:68.0%;height:9.5%" aria-label="go"></button><button class="ponto" id="n0" style="left:2.1%;top:89.0%;width:19.1%;height:7.9%" aria-label="n0"></button><button class="ponto" id="n1" style="left:21.7%;top:89.0%;width:18.7%;height:7.9%" aria-label="n1"></button><button class="ponto" id="n2" style="left:40.7%;top:89.0%;width:18.8%;height:7.9%" aria-label="n2"></button><button class="ponto" id="n3" style="left:59.9%;top:89.0%;width:18.9%;height:7.9%" aria-label="n3"></button><button class="ponto" id="n4" style="left:79.3%;top:89.0%;width:18.7%;height:7.9%" aria-label="n4"></button>',w.pj.nome,`<div class="painel">${barras(w)}<div class="dupla"><button id="cl">📅 Calendário</button></div></div>`);
- const vai=[()=>play(w),()=>ficha(w),()=>pessoas(w),()=>arsenal(w),()=>mais(w)];vai.forEach((f,i)=>on('n'+i,f));
+ const vai=[()=>mapa(w),()=>ficha(w),()=>pessoas(w),()=>arsenal(w),()=>mais(w)];vai.forEach((f,i)=>on('n'+i,f));
  on('go',()=>play(w));on('cl',()=>calendario(w))
 }
 function ficha(w){
@@ -283,17 +381,53 @@ function mais(w){
  const bt=(id,t)=>`<button id="${id}" style="margin:0">${t}</button>`,g=(t,x)=>`<h2 style="font-size:1.1rem;margin-top:14px">${t}</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${x}</div>`;
  show(`<h1>${esc(w.nome)}</h1>${g('Aventura',bt('inv','🎒 Inventário')+bt('lj','🛒 Loja')+bt('ms','📜 Missões'+nova)+bt('cd','📅 Calendário')+bt('cm',`🍙 Comida (${fome(w)}%)`))}${g('Registros',bt('mm','📖 Memórias')+bt('ix','📕 Índice')+bt('sb','🧠 Narrador'))}${g('Jogo',bt('aj','⚙️ Ajustes'))}`);
  nav(w,4);on('inv',()=>loja(w,true));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('cd',()=>calendario(w));on('cm',()=>comida(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('sb',()=>saber(w));on('aj',()=>ajustes(w))}
+const ARQUIVO='worldmind.arquivo.',MANTER=200;
+const lerArquivo=async id=>db?interpretar(await idbLer(ARQUIVO+id))||[]:[];
+async function juntarArquivo(id,cenas){
+ const junto=[...new Set([...await lerArquivo(id),...cenas].map(x=>JSON.stringify(x)))],t='['+junto.join(',')+']';
+ await idbGravar(ARQUIVO+id,t);if(await idbLer(ARQUIVO+id)!==t)throw Error('cópia diferente');
+ return junto.length
+}
+const sobrando=w=>Math.max(0,Math.floor(((w.log?.length||0)-MANTER)/10)*10);
+async function arquivar(w,b){
+ if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return false}
+ const n=sobrando(w);if(!db||!n)return false;
+ busy.add(w.id);b.disabled=true;
+ try{const total=await juntarArquivo(w.id,w.log.slice(0,n).map(({o,...x})=>x));
+  w.log=w.log.slice(n);w.arq=total;if(w.bkp)w.bkp=Math.max(0,w.bkp-n);return save()}
+ catch(e){return false}finally{busy.delete(w.id)}
+}
+function listaMundos(){
+ return data.worlds.map((x,i)=>`<div class="card"><b>${esc(x.nome)}</b><p>${x.log?.length||0} cenas · ${(new Blob([JSON.stringify(x)]).size/1024).toFixed(0)} KB${x.arq?` · ${x.arq} arquivadas`:''}</p>${db&&sobrando(x)?`<button id="arq${i}">Arquivar ${sobrando(x)} cenas antigas</button>`:''}${db&&x.arq?`<button id="baixa${i}">Baixar cenas arquivadas</button>`:''}</div>`).join('')
+}
+function ligarMundos(redesenhar){
+ data.worlds.forEach((x,i)=>{
+  if(document.getElementById('arq'+i))on('arq'+i,async e=>{const b=e.target;
+   if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo: elas saem da história na tela';return}
+   if(await arquivar(x,b))redesenhar();else{b.disabled=false;b.textContent='Não foi possível arquivar'}});
+  if(document.getElementById('baixa'+i))on('baixa'+i,async()=>baixar(`cenas-${x.id}.json`,JSON.stringify(await lerArquivo(x.id))))})
+}
+function baixar(nome,texto){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));a.download=nome;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function protecao(w,pedir){
+ const st=navigator.storage;let ok=null,aviso='';
+ try{if(pedir&&!await st.persist())aviso='O navegador não concedeu agora. Instalar o app na tela inicial ou ligar os avisos pode ajudar. Tente de novo depois.';ok=await st.persisted()}catch(e){}
+ const mb=x=>(x/1048576).toFixed(2)+' MB';let uso='';try{const e=await st.estimate();uso=`Espaço usado pelo jogo no aparelho: ${mb(e.usage||0)} de ${mb(e.quota||0)} disponíveis.`}catch(e){}
+ if(pedir===undefined&&!document.getElementById('prot'))return;
+ show(`<h1 class="c">Meus dados</h1><div class="card"><p><b>${ok?'🛡️ Proteção concedida':ok===false?'Proteção ainda não concedida':'Este navegador não oferece essa proteção'}</b></p><p>${db?'✅ Seus mundos estão no armazenamento grande (IndexedDB).':'⚠️ Armazenamento grande indisponível: usando o pequeno (cerca de 5 MB).'}</p><p>${uso}</p>${semReserva?'<p><b>A cópia reserva encheu. Faça um Backup.</b></p>':''}<p class="s">A proteção evita que o navegador apague seus mundos para liberar espaço. Ela não substitui o Backup.</p>${aviso?`<p role="status">${aviso}</p>`:''}</div>${listaMundos()}<p class="s">Arquivar mantém as 200 cenas mais recentes na tela. Nada é arquivado sozinho.</p>${ok===false?'<button class="w p" id="pedir">Proteger meus dados</button>':''}<button class="w" id="back">Voltar</button>`);
+ nav(w,4);ligarMundos(()=>protecao(w));on('back',()=>ajustes(w));if(ok===false)on('pedir',()=>protecao(w,true))
+}
 function ajustes(w){
- show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="bkp">📋 Backup</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
- nav(w,4);on('volta',()=>mais(w));on('bkp',backup);on('cp',()=>capitulos(w));
- on('sv',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}try{localStorage.setItem(PONTO+w.id,JSON.stringify(w));b.textContent='Jogo salvo ✓'}catch(x){b.textContent='Sem espaço para salvar'}});
- on('ld',e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
-  let g=null;try{g=JSON.parse(localStorage.getItem(PONTO+w.id));normalizarDados({worlds:[g]})}catch(x){g=null}
+ show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="bkp">📋 Backup</button><button class="w" id="prot">🛡️ Proteger meus dados</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
+ nav(w,4);on('volta',()=>mais(w));on('bkp',backup);on('prot',()=>protecao(w));on('cp',()=>capitulos(w));
+ on('sv',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}b.textContent=await gravarPonto(w)?'Jogo salvo ✓':'Sem espaço para salvar'});
+ on('ld',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
+  let g=null;try{g=await lerPonto(w.id);normalizarDados({worlds:[g]});delete g.salvoEm}catch(x){g=null}
+  if(!b.isConnected||busy.has(w.id))return;
   if(!g){b.textContent='Nenhum jogo salvo neste slot';return}
   if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo: o progresso atual será trocado';return}
   g.slot=w.slot;data.worlds[data.worlds.findIndex(x=>x.id===w.id)]=g;save();view(g)});
  on('ia',async e=>{const b=e.target;if(b.dataset.ok)return;b.dataset.ok=1;b.textContent='Preenchendo…';try{await preencher(w);save();b.textContent='Abas preenchidas'}catch(x){b.textContent=x.message;delete b.dataset.ok}});on('ed',()=>form(w));on('cfg',config);on('menu',home);
- on('del',e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para apagar';return}data.worlds=data.worlds.filter(x=>x.id!==w.id);save();try{localStorage.removeItem(PONTO+w.id)}catch(x){}home()})
+ on('del',e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para apagar';return}data.worlds=data.worlds.filter(x=>x.id!==w.id);save();apagarPonto(w.id);home()})
 }
 function minijogo(w,seguir){
  const j=w.pend.jogo,h={facil:16,medio:11,dificil:7}[j.nivel]+(w.pj.attr[j.attr]-10)*1.5+({'Fácil':3,'Difícil':-3}[w.dif]||0)-(recursos(w).vida<40?4:0),z=Math.max(4,Math.min(30,h+vantagem(w))),c=Math.max(2,z/4),dur={facil:1800,medio:1400,dificil:1100}[j.nivel];
@@ -391,18 +525,80 @@ function form(w){
  show(`<h1>${w?'Editar mundo':'Novo mundo'}</h1><form id="f">${FIELDS.map(([k,l,t])=>{const v=esc(get(w,k));return `<label for="${k}">${l}</label>`+(Array.isArray(t)?`<select id="${k}">${t.map(o=>`<option ${o===get(w,k)?'selected':''}>${o}</option>`).join('')}</select>`:t?`<textarea id="${k}" rows="4">${v}</textarea>`:`<input id="${k}" value="${v}" ${/nome/.test(k)?'required':''}>`)}).join('')}<button class="p">Salvar mundo</button><button type="button" id="no">Cancelar</button></form>`);
  on('no',()=>w?view(w):home());
  document.getElementById('f').onsubmit=e=>{e.preventDefault();
-  const n={id:w?.id||String(Date.now()),slot:w?.slot,pj:{},log:w?.log,fatos:w?.fatos,pend:w?.pend,xp:w?.xp,gastos:w?.gastos,tec:w?.tec,ganchos:w?.ganchos,estado:w?.estado,rec:w?.rec,miss:w?.miss,cap:w?.cap,bkp:w?.bkp,cal:w?.cal,bast:w?.bast,not:w?.not,pessoas:w?.pessoas};
+  const n={...w,id:w?.id||String(Date.now()),slot:w?.slot,pj:{...w?.pj},log:w?.log,fatos:w?.fatos,pend:w?.pend,xp:w?.xp,gastos:w?.gastos,tec:w?.tec,ganchos:w?.ganchos,estado:w?.estado,rec:w?.rec,miss:w?.miss,cap:w?.cap,bkp:w?.bkp,cal:w?.cal,bast:w?.bast,not:w?.not,pessoas:w?.pessoas};
   for(const [k] of FIELDS){const v=document.getElementById(k).value.trim();if(k.startsWith('pj.'))n.pj[k.slice(3)]=v;else n[k]=v}
   if(!n.nome||!n.pj.nome){aviso='Preencha o nome do mundo e do personagem.';form(n);aviso='';return}
-  n.opc=w?.opc;if(w?.pj.aparencia)n.pj.aparencia=w.pj.aparencia;if(w?.pj.tracos)n.pj.tracos=w.pj.tracos;n.fama=w?.fama;n.cron=w?.cron;n.marc=w?.marc;if(w?.tema&&n.genero===w.genero&&n.nome===w.nome)n.tema=w.tema;n.pj.attr=Object.fromEntries((n.tema?.atributos||ATTR[n.genero]).map(a=>[a,w?.pj.attr?.[a]??10]));
+  n.opc=w?.opc;if(w?.pj.aparencia)n.pj.aparencia=w.pj.aparencia;if(w?.pj.tracos)n.pj.tracos=w.pj.tracos;n.fama=w?.fama;n.cron=w?.cron;n.marc=w?.marc;if(!(w?.tema&&n.genero===w.genero&&n.nome===w.nome))delete n.tema;n.pj.attr=w&&n.genero===w.genero?{...w.pj.attr}:Object.fromEntries((n.tema?.atributos||ATTR[n.genero]).map(a=>[a,w?.pj.attr?.[a]??10]));
   const i=data.worlds.findIndex(x=>x.id===n.id);i<0?data.worlds.push(n):data.worlds[i]=n;
   save();view(n)}
 }
+// Só lê: junta o que está guardado, mesmo com erro. A chave do Gemini não entra.
+async function dadosBrutos(){
+ const d={tipo:'worldmind-dados-brutos',versao:VERSAO,principal:null,reserva:local(KEY),salvos:{},falhas:[]};
+ try{if(!db)db=await abrirDB();d.principal=await idbLer(KEY)??null}catch(e){d.falhas.push('principal')}
+ try{const ks=new Set(Object.keys(localStorage));if(db)try{(await idb('readonly',o=>o.getAllKeys())).forEach(k=>ks.add(k))}catch(e){d.falhas.push('lista de salvos')}
+  for(const k of ks){if(!String(k).startsWith(PONTO)&&!String(k).startsWith(ARQUIVO))continue;let n=null;if(db)try{n=await idbLer(k)??null}catch(e){d.falhas.push(k)}d.salvos[k]={principal:n,reserva:local(k)}}}catch(e){d.falhas.push('salvos')}
+ if(invalido)try{d.memoria=JSON.stringify(data)}catch(e){d.falhas.push('memória')}
+ return JSON.stringify(d)
+}
+async function mostrarBrutos(){
+ const c=document.getElementById('brutos');if(!c)return;
+ const texto=await dadosBrutos();if(!c.isConnected)return;
+ c.innerHTML=`<p><b>Há um problema nos dados.</b> Guarde os dados brutos antes de restaurar. Eles servem para conserto e não funcionam no botão Restaurar.</p><textarea id="tb" rows="4" readonly aria-label="Dados brutos"></textarea><button class="p" id="cpb">Copiar dados brutos</button><button id="bxb">Baixar arquivo</button>`;
+ const t=document.getElementById('tb');t.value=texto;
+ on('cpb',async e=>{try{await navigator.clipboard.writeText(texto);e.target.textContent='Copiado'}catch(x){t.select();e.target.textContent='Não copiou: use Baixar arquivo'}});
+ on('bxb',e=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));a.download='worldmind-dados-brutos.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);e.target.textContent='Veja a pasta Downloads'})
+}
+// Cópia do que existia antes da última restauração.
+const COPIA_ANTERIOR='worldmind.antes';
+async function guardarAntes(){
+ const problema=locked||invalido;
+ if(!problema&&!data.worlds.length)return true;
+ try{
+  const s=JSON.stringify(problema?{quando:Date.now(),brutos:await dadosBrutos()}:{quando:Date.now(),texto:JSON.stringify(data)});
+  if(db){await idbGravar(COPIA_ANTERIOR,s);if(await idbLer(COPIA_ANTERIOR)!==s)return false;try{localStorage.removeItem(COPIA_ANTERIOR)}catch(e){}}
+  else localStorage.setItem(COPIA_ANTERIOR,s);
+  return true
+ }catch(e){return false}
+}
+async function lerAntes(){
+ let n=null;if(db)try{n=await idbLer(COPIA_ANTERIOR)}catch(e){}
+ return interpretar(maisNova(local(COPIA_ANTERIOR),n,'quando'))
+}
+// Troca os dados só depois de guardar a cópia do atual.
+async function trocarDados(d,b){
+ if(busy.size){b.textContent='Espere o narrador terminar';return}
+ b.disabled=true;const ok=await guardarAntes();if(!b.isConnected)return;b.disabled=false;
+ if(!ok){delete b.dataset.ok;b.textContent='Não consegui guardar a cópia atual. Nada foi trocado.';return}
+ data=d;locked=false;aviso='';save();home()
+}
+async function completarBackup(t){
+ const b=document.getElementById('cp'),arquivos={};if(locked||!db||!data.worlds.some(w=>w.arq))return;
+ b.disabled=true;
+ try{for(const w of data.worlds)if(w.arq)arquivos[w.id]=await lerArquivo(w.id);t.value=JSON.stringify({...data,arquivos});b.disabled=false}
+ catch(e){b.textContent='Não consegui ler o arquivo de cenas'}
+}
+async function mostrarAntes(){
+ const c=document.getElementById('antes');if(!c)return;
+ const a=await lerAntes();if(!a||!c.isConnected)return;
+ const quando=new Date(a.quando).toLocaleString('pt-BR');
+ c.innerHTML=`<p>Há uma cópia guardada antes da restauração de ${quando}.</p><button id="dz">${a.texto?'Desfazer última restauração':'Copiar dados de antes da restauração'}</button>`;
+ on('dz',async e=>{const b=e.target;
+  if(!a.texto){try{await navigator.clipboard.writeText(a.brutos);b.textContent='Copiado'}catch(x){b.textContent='Não consegui copiar'}return}
+  let d;try{d=normalizarDados(JSON.parse(a.texto))}catch(x){b.textContent='A cópia guardada está inválida';return}
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent=`Toque de novo: voltar para ${d.worlds.length} mundo(s) de antes`;return}
+  trocarDados(d,b)})
+}
 function backup(){
- show(`<h1>Backup</h1><p>Copie o texto e guarde em suas notas. Para restaurar, cole o texto aqui. Restaurar substitui todos os mundos.</p><textarea id="t" rows="10" aria-label="Texto do backup">${locked?'':esc(JSON.stringify(data))}</textarea><button class="p" id="cp">Copiar</button><button id="rs">Restaurar</button><button id="back">Voltar</button>`);
+ show(`<h1>Backup</h1><p>Copie o texto e guarde em suas notas. Para restaurar, cole o texto aqui. Restaurar substitui todos os mundos.</p><textarea id="t" rows="10" aria-label="Texto do backup">${locked?'':esc(JSON.stringify(data))}</textarea><button class="p" id="cp">Copiar</button><button id="rs">Restaurar</button><button id="back">Voltar</button><div id="antes"></div>${locked||invalido?'<div class="card" id="brutos">Lendo os dados guardados…</div>':''}`);
+ mostrarBrutos();
  const t=document.getElementById('t');
  on('cp',async e=>{try{await navigator.clipboard.writeText(t.value);if(!locked){data.worlds.forEach(w=>w.bkp=w.log?.length||0);save()}e.target.textContent='Copiado'}catch(x){t.select();e.target.textContent='Selecionado: copie pelo menu'}});
- on('rs',()=>{try{const d=normalizarDados(JSON.parse(t.value));data=d;locked=false;aviso='';save();home()}catch(x){aviso='Esse texto não é um backup válido. Cole o backup inteiro.';backup();aviso=''}});
+ on('rs',e=>{const b=e.target;let d;try{d=normalizarDados(JSON.parse(t.value))}catch(x){aviso='Esse texto não é um backup válido. Cole o backup inteiro.';backup();aviso='';return}
+  const arquivos=d.arquivos||{};delete d.arquivos;
+  if(b.dataset.ok!==t.value){b.dataset.ok=t.value;b.textContent=`Toque de novo: ${locked?'os dados atuais':data.worlds.length+' mundo(s) atuais'} serão trocados por ${d.worlds.length} do backup`;return}
+  (async()=>{try{for(const [id,c] of Object.entries(arquivos)){if(!db||!Array.isArray(c))throw 1;await juntarArquivo(id,c)}}catch(x){b.textContent='Não consegui restaurar as cenas arquivadas. Nada foi trocado.';return}trocarDados(d,b)})()});
+ mostrarAntes();completarBackup(t);
  on('back',home)
 }
 const IA='worldmind.ia';
@@ -433,7 +629,14 @@ async function gemini(sys,user){
  }
  throw Error(erro)
 }
-const ctx=w=>JSON.stringify({mundo:{nome:w.nome,genero:w.genero,descricao:w.desc,periodo:w.epoca,dificuldade:w.dif,estilo:w.estilo,progressao:w.ritmo},personagem:w.pj,fama:`${w.fama||0} (${titulo(w.fama||0)})`,tracos:meus(w).map(n=>`${n}: ${TR[n].bom}; ${TR[n].ruim}`),capacidades:capacidades(w),arsenal:w.tec,posse_confirmada:posse(w),fatos_permanentes:w.perm||[],pessoas:fichas(w),fatos:(w.fatos||[]).slice(-150),ganchos:w.ganchos,capitulos_anteriores:(w.cap||[]),memorias_da_vida:w.mem,calendario:w.cal,era_atual:ERAS[w.era]&&ehNaruto(w)?{nome:ERAS[w.era][0],acontecimentos:ERAS[w.era][2],eras_passadas:ERAS.slice(0,w.era).map(e=>e[0])}:null,data_de_hoje:w.hoje?fmt(w.hoje):null,hora:relogio(w),saciedade:Math.round(w.fome??100),tecnicas_esquecidas:w.esquecidas||[],agenda:(w.ev||[]).slice(-60).map(e=>({data:fmt(e),quem:e.quem,evento:e.texto,situacao:!w.hoje?'sem data atual':ordem(e)>ordem(w.hoje)?'futuro':'já chegou'})),bastidores_secretos:w.bast,estado:w.estado,missoes:w.miss,recursos:recursos(w),oponente:w.opo,atributos:w.pj.attr,funcao_dos_atributos:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,`${v}: ${funcao(n)}`])),feitos_possiveis:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,feitos(w,n)[MARCOS.findLastIndex(x=>v>=x)]||''])),nivel:nivel(w),bolsa:bolsa(w).inv,ryo:w.ryo,ultimosTurnos:(w.log||[]).slice(-15).map(({o,...x})=>x)});
+// Agenda para a IA: os de hoje, os 40 próximos e os 20 passados mais recentes. Não altera o calendário.
+function agendaIA(w){
+ const l=[...(w.ev||[])].sort((a,b)=>ordem(a)-ordem(b));
+ if(!w.hoje)return l.slice(-60);
+ const h=ordem(w.hoje);
+ return [...l.filter(e=>ordem(e)<h).slice(-20),...l.filter(e=>ordem(e)===h),...l.filter(e=>ordem(e)>h).slice(0,40)]
+}
+const ctx=(w,cenas=15)=>JSON.stringify({mundo:{nome:w.nome,genero:w.genero,descricao:w.desc,periodo:w.epoca,dificuldade:w.dif,estilo:w.estilo,progressao:w.ritmo},personagem:w.pj,fama:`${w.fama||0} (${titulo(w.fama||0)})`,tracos:meus(w).map(n=>`${n}: ${TR[n].bom}; ${TR[n].ruim}`),capacidades:capacidades(w),arsenal:w.tec,posse_confirmada:posse(w),fatos_permanentes:w.perm||[],pessoas:fichas(w),fatos:(w.fatos||[]).slice(-150),ganchos:w.ganchos,capitulos_anteriores:(w.cap||[]).slice(-40),memorias_da_vida:(w.mem||[]).slice(-60),calendario:w.cal,era_atual:ERAS[w.era]&&ehNaruto(w)?{nome:ERAS[w.era][0],acontecimentos:ERAS[w.era][2],eras_passadas:ERAS.slice(0,w.era).map(e=>e[0])}:null,data_de_hoje:w.hoje?fmt(w.hoje):null,hora:relogio(w),saciedade:Math.round(w.fome??100),tecnicas_esquecidas:w.esquecidas||[],agenda:agendaIA(w).map(e=>({data:fmt(e),quem:e.quem,evento:e.texto,situacao:!w.hoje?'sem data atual':ordem(e)>ordem(w.hoje)?'futuro':'já chegou'})),bastidores_secretos:(w.bast||[]).slice(-15),estado:w.estado,missoes:[...(w.miss||[]).filter(q=>q.status==='concluida').slice(-20),...(w.miss||[]).filter(q=>q.status!=='concluida')],recursos:recursos(w),oponente:w.opo,atributos:w.pj.attr,funcao_dos_atributos:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,`${v}: ${funcao(n)}`])),feitos_possiveis:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,feitos(w,n)[MARCOS.findLastIndex(x=>v>=x)]||''])),nivel:nivel(w),bolsa:bolsa(w).inv,ryo:w.ryo,ultimosTurnos:(w.log||[]).slice(-cenas).map(({o,...x})=>x)});
 const REGRA=`A HISTÓRIA DESTE JOGO VALE MAIS QUE A OBRA ORIGINAL: fatos_permanentes, posse_confirmada e as fichas em pessoas são verdade. Cada item de posse_confirmada está com o protagonista: o antigo dono NÃO o tem e não pode usá-lo, a menos que a história mostre em cena que ele o recuperou. Quem mudou de lado continua do novo lado.\n\n`;
 const MESTRE=`Você é o MESTRE de um RPG narrativo de mundo aberto, em português do Brasil. Não escreve uma história pronta: simula um mundo vivo, coerente e dinâmico, onde o usuário é o protagonista. Você controla o mundo, os NPCs, organizações, tempo, economia, política, conflitos e consequências.
 
@@ -546,19 +749,19 @@ function acharItem(x){const q=limpo(x),k=Object.keys(ITENS);
 function ganhar(w,lista,soNovos){const novos=[];bolsa(w);for(const x of Array.isArray(lista)?lista:[]){const nome=String(x?.nome??x??'').replace(/[<>&"'`]/g,'').trim().slice(0,60);if(!nome)continue;let n=acharItem(nome);if(!n){if(/^(\d+\s*)?(ry[oō]|dinheiro|moedas?)(\s|$)/i.test(nome))continue;n=nome;(w.extras=w.extras||{})[n]=1;catalogo(w)}if(w.inv[n]&&(soNovos||ITENS[n].unico||UNICOS.includes(n)))continue;w.inv[n]=(w.inv[n]||0)+1;novos.push(n)}return novos}
 async function procurarItens(w,bt){
  bt.disabled=true;bt.textContent='Lendo a história...';
- try{const r=await gemini('Leia a história e liste só os equipamentos que o protagonista realmente conseguiu e ainda possui. Não inclua o que apenas viu, desejou ou que é de outra pessoa. Se o item estiver no catálogo, use o nome exato; se não estiver, use um nome curto. Responda em JSON: {"itens":[nomes]}',JSON.stringify({catalogo:Object.keys(ITENS),capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
+ try{const r=await gemini('Leia a história e liste só os equipamentos que o protagonista realmente conseguiu e ainda possui. Não inclua o que apenas viu, desejou ou que é de outra pessoa. Se o item estiver no catálogo, use o nome exato; se não estiver, use um nome curto. Responda em JSON: {"itens":[nomes]}',JSON.stringify({catalogo:Object.keys(ITENS),capitulos:(w.cap||[]).slice(-40),fatos:w.fatos,historia:(w.log||[]).slice(-100).map(x=>({acao:x.a,cena:x.n}))}));
   const n=ganhar(w,r.itens,true);save();alert(n.length?'Adicionado: '+n.join(', '):'Nenhum item novo encontrado.');loja(w,true)
  }catch(e){bt.disabled=false;bt.textContent='Tentar de novo';alert(e.message)}}
 document.addEventListener('click',e=>{if(e.target.id!=='fimopo')return;const w=data.worlds.find(x=>x.id===data.ult);if(w){delete w.opo;save();e.target.closest('.card').remove()}});
 function lembrar(w,texto,idade){const t=String(texto||'').trim().slice(0,240);if(t&&!(w.mem||[]).some(x=>x.t===t))(w.mem=w.mem||[]).push({i:String(idade||w.estado?.idade||w.pj.idade||''),t})}
 function memorias(w){
  const g={};(w.mem||[]).forEach((x,k)=>(g[x.i]=g[x.i]||[]).push([x,k]));
- const num=[['Nível',nivel(w)],['Cenas vividas',(w.log||[]).length],['Missões concluídas',(w.miss||[]).filter(q=>q.status==='concluida').length],['Técnicas',(w.tec||[]).length],['Itens',Object.values(bolsa(w).inv).filter(q=>q>0).length]];
+ const num=[['Nível',nivel(w)],['Cenas vividas',(w.log||[]).length+(w.arq||0)],['Missões concluídas',(w.miss||[]).filter(q=>q.status==='concluida').length],['Técnicas',(w.tec||[]).length],['Itens',Object.values(bolsa(w).inv).filter(q=>q>0).length]];
  show(`<h1 class="c">Memórias da vida</h1><div class="card">${Object.entries(g).sort((a,b)=>(parseInt(a[0])||0)-(parseInt(b[0])||0)).map(([i,l])=>`<p><b>${i?'Idade '+esc(i.replace(/ *anos?$/i,'')):'Sem data'}</b></p>${l.map(([x,k])=>`<p>${esc(x.t)} <button type="button" id="x${k}" aria-label="Apagar" style="all:unset;color:#d9534f;padding:0 8px">✕</button></p>`).join('')}`).join('')||'<p>Nenhuma memória ainda.</p>'}</div><div class="card"><b>A vida em números</b><p class="s">${num.map(([n,v])=>n+': '+v).join(' · ')}</p></div><textarea id="nm" placeholder="Algo que o narrador não pode esquecer"></textarea><button id="add">Guardar memória</button>${(w.log||[]).length?'<button id="mont">🔄 Montar memórias da história</button>':''}<button id="back">Voltar</button>`);
  nav(w,4);on('back',()=>mais(w));on('add',()=>{lembrar(w,document.getElementById('nm').value);save();memorias(w)});
  (w.mem||[]).forEach((x,k)=>on('x'+k,()=>{w.mem.splice(k,1);save();memorias(w)}));
  if(document.getElementById('mont'))on('mont',async e=>{const b=e.target;b.disabled=true;b.textContent='Lendo a história...';
-  try{const r=await gemini('Liste os momentos marcantes da vida do protagonista nesta história (nascimentos, perdas, primeiras vezes, vitórias, promessas, itens importantes), sem inventar e sem repetir os já registrados. Frases curtas em primeira pessoa, em português. Responda em JSON: {"memorias":[{"idade":string,"texto":string}]}',JSON.stringify({idade_atual:w.estado?.idade,registradas:w.mem,capitulos:w.cap,fatos:w.fatos,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
+  try{const r=await gemini('Liste os momentos marcantes da vida do protagonista nesta história (nascimentos, perdas, primeiras vezes, vitórias, promessas, itens importantes), sem inventar e sem repetir os já registrados. Frases curtas em primeira pessoa, em português. Responda em JSON: {"memorias":[{"idade":string,"texto":string}]}',JSON.stringify({idade_atual:w.estado?.idade,registradas:w.mem,capitulos:(w.cap||[]).slice(-40),fatos:w.fatos,historia:(w.log||[]).slice(-100).map(x=>({acao:x.a,cena:x.n}))}));
    for(const x of r.memorias||[])lembrar(w,x?.texto,x?.idade);save();memorias(w)}catch(x){b.disabled=false;b.textContent='Tentar de novo';alert(x.message)}})}
 let aba=0;
 function descobertas(w){const d=w.idx=w.idx||{},por=(c,n)=>{if(n)(d[c]=d[c]||{})[n]=1};
@@ -583,7 +786,7 @@ function barraOpo(w){const o=w.opo;if(!o)return estados(w);
  return `<div class="card" style="border:1px solid #d9534f"><b>${esc(o.nome)}</b> (rank ${o.rank})${o.amistoso?' 🤝 Treino':''}<p>${o.vida?forca:'Derrotado'}</p>${b('Vida',o.vida,o.vm,'#d9534f')}${b(esc(energia(w)),o.en,o.em,'#4aa3ff')}<button type="button" id="fimopo">✕ Não é uma luta</button></div>`}
 const GANHO_FAMA={D:2,C:5,B:10,A:20,S:40};
 const titulo=f=>f>=200?'Lenda':f>=100?'Famoso':f>=40?'Respeitado':f>=10?'Conhecido na vila':'Desconhecido';
-const anotar=(w,x)=>{w.cron=(w.cron||[]).concat(x).slice(-60)};
+const anotar=(w,x)=>{w.cron=(w.cron||[]).concat(x)};
 function cronica(w){
  const n=nivel(w),f=Object.entries(capacidades(w)).flatMap(([a,l])=>l.map(x=>`${a}: ${x}`));
  if(!w.marc){w.marc={n,f};save();return}
@@ -729,8 +932,8 @@ function mundoVivo(w,n){
   if(Array.isArray(n.agenda_nova))n.agenda_nova.slice(0,4).forEach(x=>marcar(w,x));
  const t=v=>typeof v==='string'&&v;
  if(Array.isArray(n.calendario))w.cal=n.calendario.filter(x=>x&&t(x.evento)).slice(0,8).map(x=>({evento:x.evento,quando:String(x.quando||'')}));
- if(Array.isArray(n.bastidores))w.bast=(w.bast||[]).concat(n.bastidores.filter(t)).slice(-15);
- if(Array.isArray(n.noticias))w.not=(w.not||[]).concat(n.noticias.filter(t)).slice(-12)
+ if(Array.isArray(n.bastidores))w.bast=(w.bast||[]).concat(n.bastidores.filter(t));
+ if(Array.isArray(n.noticias))w.not=(w.not||[]).concat(n.noticias.filter(t))
 }
 const inteiro=(v,min,max)=>{const n=Math.round(+v);return n>=min&&n<=max?n:null};
 const lerData=x=>{const d=inteiro(x?.dia,1,31),m=inteiro(x?.mes,1,12),a=inteiro(x?.ano,0,99999);return d&&m&&a!==null?{d,m,a}:null};
@@ -746,7 +949,7 @@ function marcar(w,x){
   const dt=lerData(x),texto=String(x?.texto||'').trim().slice(0,300),quem=String(x?.quem||'').trim().slice(0,80);
   if(!dt||!texto)return false;
   w.ev??=[];
-  if(!w.ev.some(e=>ordem(e)===ordem(dt)&&e.texto===texto&&e.quem===quem))w.ev=w.ev.concat({...dt,texto,quem}).sort((p,q)=>ordem(p)-ordem(q)).slice(-200);
+  if(!w.ev.some(e=>ordem(e)===ordem(dt)&&e.texto===texto&&e.quem===quem))w.ev=w.ev.concat({...dt,texto,quem}).sort((p,q)=>ordem(p)-ordem(q));
   return true
 }
 const campos=(p,x)=>`<div style="display:flex;gap:6px">${[['d','Dia',x?.d],['m','Mês',x?.m],['a','Ano',x?.a]].map(([k,n,v])=>`<label style="flex:1">${n}<input id="${p+k}" type="number" inputmode="numeric" value="${v??''}"></label>`).join('')}</div>`;
@@ -803,12 +1006,12 @@ async function turno(w){
   else{p.teste='Sem teste.';aplicar(w,true)}
   save();if(p.jogo&&!p.teste)return
  }
- const n=await gemini(REGRA+MESTRE+FICHAS+'\n\nMissões são passadas ao time do protagonista por um superior (no mundo ninja, o jounin líder ou o Hokage; em outros mundos, o equivalente), em cena. Varie os tipos, incluindo espionagem: ser enviado para espionar outras vilas ou facções, ou descobrir e deter espiões inimigos infiltrados na própria. Ao concluir, em missoes_status inclua "contribuicao": 20 a 150, conforme o que o protagonista realmente fez (100 = cumpriu sua parte).\n\nInclua "condicoes":[{"alvo":"voce"|"oponente","nome":string curto como "Perna quebrada", "Mão cortada" ou "Choque elétrico","acao":"adicionar"|"remover","cenas":duração em cenas, ou 0 se só sai com tratamento}] quando um estado surgir ou for curado; senão []. Respeite os estados já existentes. Quando o protagonista criar, derivar ou combinar uma técnica em cena, registre-a em "tecnicas" como nova, sem ja_dominada, e diga na descricao de quais veio. Inclua "aura_ganho": 1 ou 2 somente se nesta cena o protagonista matou ou agiu com brutalidade extrema, senão 0. O dano é o do resultado do teste: narre os ferimentos dos dois de acordo com ele; se o dano foi 0, o golpe não feriu. Se houver oponente no contexto, narre a distância entre os dois, quem tem a iniciativa (oponente.ini true = protagonista) e os estados sang e atord; adversário atordoado reage mal, e um esperto muda de tática. respeite a vida e a energia dele (vida 0 = derrotado; sem energia, não usa técnicas). Inclua no JSON "oponente_gasto": energia que ele gastou nesta cena, e "combate_fim":true quando o confronto terminar.\n\nMostre na trama os atributos e o nível do protagonista: pontos altos impressionam e abrem caminhos, pontos baixos trazem dificuldades; um novato não vence veteranos com facilidade.\n\nSe o protagonista realmente obteve um equipamento nesta cena, inclua "itens_ganhos":[nome do item]. Peças únicas não se compram e existe só uma de cada no mundo. Cada uma está com seu dono conforme a época da história, ou em um lugar coerente. O protagonista só a obtém achando-a onde ela realmente está, herdando, recebendo do dono ou tomando-a em confronto plausível, respeitando exigências da arma (ex.: a Samehada pode rejeitar o usuário). Nunca dê cópia de uma arma que outra pessoa ainda possui. Peças únicas: '+UNICOS.join(', ')+'.\n\nFora da narração, sugira em "opcoes" 3 alternativas curtas e diferentes para o jogador, possíveis nesta cena, misturando falas (entre aspas) e ações. São só sugestões: não as realize nem as cite na narração.\n\nPreencha sempre "itens_ganhos" (equipamentos que o protagonista passou a possuir nesta cena, inclusive saqueados ou tomados de um inimigo, um nome por unidade, com nome curto; sem dinheiro; senão []), "dinheiro_ganho" (inteiro: dinheiro que o protagonista de fato pegou ou recebeu nesta cena, por saque, pagamento ou achado; não conte recompensa de missão registrada nem dinheiro já contado em cenas anteriores; senão 0) e "em_combate" (true só se, ao fim da cena, ainda houver luta ou duelo de fato).\n\nEm "memoria", se algo marcante aconteceu nesta cena, escreva uma frase curta em primeira pessoa; senão "". Respeite memorias_da_vida do contexto.\n\nResponda em JSON: {"narracao":string,"memoria":string,"itens_ganhos":[nomes],"dinheiro_ganho":number,"em_combate":bool,"opcoes":[3 strings],"calendario":[até 8 {"evento":string,"quando":data do jogo} já conhecidos pelo protagonista, lista completa e atualizada],"bastidores":[até 2 acontecimentos fora da visão do protagonista neste intervalo, se o tempo passou],"noticias":[notícias que chegaram ao protagonista nesta cena],"missao_nova":null ou {"titulo":string,"rank":"D"|"C"|"B"|"A"|"S","objetivo":string,"prazo":string} (só quando alguém na cena realmente a propõe, raramente, com rank coerente com o personagem),"missoes_status":[{"titulo":título exato de missão ativa,"status":"concluida"|"falhou"} só se isso aconteceu de fato],"estado":{"idade":string,"local":string,"data_hora":string,"situacao":string,"objetivos":string,"missoes":string},"ganchos":[até 4 tramas em aberto, frases curtas, atualizadas],"fatos":[até 3 fatos novos e duradouros, frases curtas],"pessoas":[{"nome":string,"relacao":string curta,"mudanca":inteiro de -10 a 10 (quanto a confiança mudou nesta cena; 0 se nada aconteceu),"categoria":"Família"|"Amigos"|"Conhecidos"|"Rivais"|"Inimigos"|"Superiores"}],"tecnicas":[{"nome":string,"tipo":"'+tipos(w).join('|')+'","rank":string,"descricao":string curta,"ja_dominada":bool}]}. Em pessoas, liste quem o personagem já conhece pela própria história ou encontrou nesta cena, e atualize a categoria se a relação mudou. Em tecnicas, liste só as que constam na história do personagem ou que ele começou a aprender na cena. Linhagem e poderes ocultos apenas se a história do personagem os justificar.\n\nMAIS IMPORTANTE, SIGA O ROTEIRO: continue do ponto exato da última cena (mesmo lugar, momento e pessoas presentes), reagindo só ao que o protagonista fez. Mantenha a trama, os objetivos e os ganchos em aberto. Não troque de assunto, não pule no tempo e não introduza luta, personagem ou reviravolta sem ligação com o que já aconteceu.',ctx(w)+(w.log?.length?`\n\nÚLTIMA CENA (continue exatamente daqui):\n${w.log[w.log.length-1].n}`:'')+(p.acao?`\nAÇÃO: ${p.acao}\nRESULTADO: ${p.teste}`:p.continua?'\nContinue a cena atual do ponto em que parou, no mesmo lugar e momento, mantendo o contexto. O protagonista não age, não fala e não decide nada: apenas NPCs e o mundo agem. Pare quando algo pedir uma decisão dele.':'\nApresente o mundo e a cena inicial.')+((w.log||[]).length%10===9?'\nEsta cena fecha um capítulo: inclua no JSON "capitulo":{"titulo":string,"resumo":até 120 palavras com fatos, decisões e consequências dos últimos 10 turnos}.':'')+'\n\nCALENDÁRIO: data_de_hoje e agenda estão no contexto. Inclua no JSON "data_atual":{"dia":n,"mes":n,"ano":n}, que já inclui o tempo gasto na última ação (não some de novo) e só avança além disso se a cena saltar no tempo (se data_de_hoje for nula, escolha uma coerente com a época), e "agenda_nova":[até 4 {"dia":n,"mes":n,"ano":n,"quem":string,"texto":string}] com o que outros personagens e grupos fizeram ou planejam fazer e que o protagonista pode saber; segredos ficam fora. Eventos da agenda cuja data já chegou acontecem, com ou sem o protagonista. O peso de cada golpe de taijutsu, ninjutsu e genjutsu segue os atributos: descreva impacto, alcance e estrago proporcionais a eles e ao dano informado no RESULTADO; com mais controle, o chakra concentrado é mais preciso e destrutivo. FOME: saciedade vai de 0 a 100; abaixo de 25 o protagonista sente fome e fraqueza. Se na cena ele realmente comer (sem ser pela tela Comida), inclua no JSON "comeu": pontos de saciedade de 10 a 80; senão omita. Não use técnicas listadas em tecnicas_esquecidas como se ele ainda soubesse. ATRIBUTOS: cada um tem a função descrita em funcao_dos_atributos, dentro e fora de combate. Escolha o atributo certo para cada ação e narre velocidade, resistência, precisão, percepção, aprendizado e resultado de acordo com o valor dele (10 é a média, 20 é excelente, 30 é lendário): valor baixo traz dificuldade visível, valor alto permite fazer melhor, mais rápido e com menos esforço. Os personagens notam essa diferença. Se era_atual existir, situe a cena nela: eras passadas são história, e os acontecimentos da era atual seguem o cânone a menos que as ações do protagonista os mudem. Não revele o futuro aos personagens.');
+ const n=await gemini(REGRA+MESTRE+FICHAS+(ehNaruto(w)?regiaoIA():'')+'\n\nMissões são passadas ao time do protagonista por um superior (no mundo ninja, o jounin líder ou o Hokage; em outros mundos, o equivalente), em cena. Varie os tipos, incluindo espionagem: ser enviado para espionar outras vilas ou facções, ou descobrir e deter espiões inimigos infiltrados na própria. Ao concluir, em missoes_status inclua "contribuicao": 20 a 150, conforme o que o protagonista realmente fez (100 = cumpriu sua parte).\n\nInclua "condicoes":[{"alvo":"voce"|"oponente","nome":string curto como "Perna quebrada", "Mão cortada" ou "Choque elétrico","acao":"adicionar"|"remover","cenas":duração em cenas, ou 0 se só sai com tratamento}] quando um estado surgir ou for curado; senão []. Respeite os estados já existentes. Quando o protagonista criar, derivar ou combinar uma técnica em cena, registre-a em "tecnicas" como nova, sem ja_dominada, e diga na descricao de quais veio. Inclua "aura_ganho": 1 ou 2 somente se nesta cena o protagonista matou ou agiu com brutalidade extrema, senão 0. O dano é o do resultado do teste: narre os ferimentos dos dois de acordo com ele; se o dano foi 0, o golpe não feriu. Se houver oponente no contexto, narre a distância entre os dois, quem tem a iniciativa (oponente.ini true = protagonista) e os estados sang e atord; adversário atordoado reage mal, e um esperto muda de tática. respeite a vida e a energia dele (vida 0 = derrotado; sem energia, não usa técnicas). Inclua no JSON "oponente_gasto": energia que ele gastou nesta cena, e "combate_fim":true quando o confronto terminar.\n\nMostre na trama os atributos e o nível do protagonista: pontos altos impressionam e abrem caminhos, pontos baixos trazem dificuldades; um novato não vence veteranos com facilidade.\n\nSe o protagonista realmente obteve um equipamento nesta cena, inclua "itens_ganhos":[nome do item]. Peças únicas não se compram e existe só uma de cada no mundo. Cada uma está com seu dono conforme a época da história, ou em um lugar coerente. O protagonista só a obtém achando-a onde ela realmente está, herdando, recebendo do dono ou tomando-a em confronto plausível, respeitando exigências da arma (ex.: a Samehada pode rejeitar o usuário). Nunca dê cópia de uma arma que outra pessoa ainda possui. Peças únicas: '+UNICOS.join(', ')+'.\n\nFora da narração, sugira em "opcoes" 3 alternativas curtas e diferentes para o jogador, possíveis nesta cena, misturando falas (entre aspas) e ações. São só sugestões: não as realize nem as cite na narração.\n\nPreencha sempre "itens_ganhos" (equipamentos que o protagonista passou a possuir nesta cena, inclusive saqueados ou tomados de um inimigo, um nome por unidade, com nome curto; sem dinheiro; senão []), "dinheiro_ganho" (inteiro: dinheiro que o protagonista de fato pegou ou recebeu nesta cena, por saque, pagamento ou achado; não conte recompensa de missão registrada nem dinheiro já contado em cenas anteriores; senão 0) e "em_combate" (true só se, ao fim da cena, ainda houver luta ou duelo de fato).\n\nEm "memoria", se algo marcante aconteceu nesta cena, escreva uma frase curta em primeira pessoa; senão "". Respeite memorias_da_vida do contexto.\n\nResponda em JSON: {"narracao":string,"memoria":string,"itens_ganhos":[nomes],"dinheiro_ganho":number,"em_combate":bool,"opcoes":[3 strings],"calendario":[até 8 {"evento":string,"quando":data do jogo} já conhecidos pelo protagonista, lista completa e atualizada],"bastidores":[até 2 acontecimentos fora da visão do protagonista neste intervalo, se o tempo passou],"noticias":[notícias que chegaram ao protagonista nesta cena],"missao_nova":null ou {"titulo":string,"rank":"D"|"C"|"B"|"A"|"S","objetivo":string,"prazo":string} (só quando alguém na cena realmente a propõe, raramente, com rank coerente com o personagem),"missoes_status":[{"titulo":título exato de missão ativa,"status":"concluida"|"falhou"} só se isso aconteceu de fato],"estado":{"idade":string,"local":string,"data_hora":string,"situacao":string,"objetivos":string,"missoes":string},"ganchos":[até 4 tramas em aberto, frases curtas, atualizadas],"fatos":[até 3 fatos novos e duradouros, frases curtas],"pessoas":[{"nome":string,"relacao":string curta,"mudanca":inteiro de -10 a 10 (quanto a confiança mudou nesta cena; 0 se nada aconteceu),"categoria":"Família"|"Amigos"|"Conhecidos"|"Rivais"|"Inimigos"|"Superiores"}],"tecnicas":[{"nome":string,"tipo":"'+tipos(w).join('|')+'","rank":string,"descricao":string curta,"ja_dominada":bool}]}. Em pessoas, liste quem o personagem já conhece pela própria história ou encontrou nesta cena, e atualize a categoria se a relação mudou. Em tecnicas, liste só as que constam na história do personagem ou que ele começou a aprender na cena. Linhagem e poderes ocultos apenas se a história do personagem os justificar.\n\nMAIS IMPORTANTE, SIGA O ROTEIRO: continue do ponto exato da última cena (mesmo lugar, momento e pessoas presentes), reagindo só ao que o protagonista fez. Mantenha a trama, os objetivos e os ganchos em aberto. Não troque de assunto, não pule no tempo e não introduza luta, personagem ou reviravolta sem ligação com o que já aconteceu.',ctx(w,40)+(w.log?.length?`\n\nÚLTIMA CENA (continue exatamente daqui):\n${w.log[w.log.length-1].n}`:'')+(p.acao?`\nAÇÃO: ${p.acao}\nRESULTADO: ${p.teste}`:p.continua?'\nContinue a cena atual do ponto em que parou, no mesmo lugar e momento, mantendo o contexto. O protagonista não age, não fala e não decide nada: apenas NPCs e o mundo agem. Pare quando algo pedir uma decisão dele.':'\nApresente o mundo e a cena inicial.')+((w.log||[]).length%10===9?'\nEsta cena fecha um capítulo: inclua no JSON "capitulo":{"titulo":string,"resumo":até 120 palavras com fatos, decisões e consequências dos últimos 10 turnos}.':'')+'\n\nCALENDÁRIO: data_de_hoje e agenda estão no contexto. Inclua no JSON "data_atual":{"dia":n,"mes":n,"ano":n}, que já inclui o tempo gasto na última ação (não some de novo) e só avança além disso se a cena saltar no tempo (se data_de_hoje for nula, escolha uma coerente com a época), e "agenda_nova":[até 4 {"dia":n,"mes":n,"ano":n,"quem":string,"texto":string}] com o que outros personagens e grupos fizeram ou planejam fazer e que o protagonista pode saber; segredos ficam fora. Eventos da agenda cuja data já chegou acontecem, com ou sem o protagonista. O peso de cada golpe de taijutsu, ninjutsu e genjutsu segue os atributos: descreva impacto, alcance e estrago proporcionais a eles e ao dano informado no RESULTADO; com mais controle, o chakra concentrado é mais preciso e destrutivo. FOME: saciedade vai de 0 a 100; abaixo de 25 o protagonista sente fome e fraqueza. Se na cena ele realmente comer (sem ser pela tela Comida), inclua no JSON "comeu": pontos de saciedade de 10 a 80; senão omita. Não use técnicas listadas em tecnicas_esquecidas como se ele ainda soubesse. ATRIBUTOS: cada um tem a função descrita em funcao_dos_atributos, dentro e fora de combate. Escolha o atributo certo para cada ação e narre velocidade, resistência, precisão, percepção, aprendizado e resultado de acordo com o valor dele (10 é a média, 20 é excelente, 30 é lendário): valor baixo traz dificuldade visível, valor alto permite fazer melhor, mais rápido e com menos esforço. Os personagens notam essa diferença. Se era_atual existir, situe a cena nela: eras passadas são história, e os acontecimentos da era atual seguem o cânone a menos que as ações do protagonista os mudem. Não revele o futuro aos personagens.');
   if(typeof n.narracao!=='string'||!n.narracao.trim())throw Error('A resposta veio sem narração. Tente de novo.');
  (w.log=w.log||[]).push({a:p.acao,t:p.teste,n:n.narracao,o:(Array.isArray(n.opcoes)?n.opcoes:[]).filter(x=>typeof x==='string'&&x.trim()).slice(0,3)});
  w.fatos=(w.fatos||[]).concat(Array.isArray(n.fatos)?n.fatos.filter(f=>typeof f==='string').slice(0,3):[]);
  {const d=Math.max(0,Math.min(5000,Math.round(+n.dinheiro_ganho)||0));if(d){bolsa(w).ryo+=d;w.log[w.log.length-1].t+=` Ganhou ${d} ${moeda(w)}.`}}
- {const g=ganhar(w,n.itens_ganhos);if(g.length)w.log[w.log.length-1].t+=` Obteve: ${g.join(', ')}.`}if(n.em_combate===false)delete w.opo;lembrar(w,n.memoria);if(w.opo){w.opo.en=Math.max(0,w.opo.en-Math.max(0,Math.min(80,Math.round(+n.oponente_gasto)||0)));if(n.combate_fim===true)delete w.opo}condicoes(w,n.condicoes);{const g=Math.max(0,Math.min(2,Math.round(+n.aura_ganho)||0));if(g&&w.pj.attr['Aura assassina']<30){w.pj.attr['Aura assassina']=Math.min(30,w.pj.attr['Aura assassina']+g);w.log[w.log.length-1].t+=` Aura assassina +${g}.`}}registrar(w,n);evoluir(w);if(n.capitulo&&typeof n.capitulo.resumo==='string')(w.cap=w.cap||[]).push({titulo:String(n.capitulo.titulo||'Capítulo'),resumo:n.capitulo.resumo});mundoVivo(w,n);quests(w,n);if(n.estado&&typeof n.estado==='object')w.estado={...w.estado,...n.estado};if(Array.isArray(n.ganchos))w.ganchos=n.ganchos.filter(g=>typeof g==='string').slice(0,4);
+ {const g=ganhar(w,n.itens_ganhos);if(g.length)w.log[w.log.length-1].t+=` Obteve: ${g.join(', ')}.`}if(n.em_combate===false)delete w.opo;lembrar(w,n.memoria);if(w.opo){w.opo.en=Math.max(0,w.opo.en-Math.max(0,Math.min(80,Math.round(+n.oponente_gasto)||0)));if(n.combate_fim===true)delete w.opo}condicoes(w,n.condicoes);{const g=Math.max(0,Math.min(2,Math.round(+n.aura_ganho)||0));if(g&&w.pj.attr['Aura assassina']<30){w.pj.attr['Aura assassina']=Math.min(30,w.pj.attr['Aura assassina']+g);w.log[w.log.length-1].t+=` Aura assassina +${g}.`}}registrar(w,n);evoluir(w);if(n.capitulo&&typeof n.capitulo.resumo==='string')(w.cap=w.cap||[]).push({titulo:String(n.capitulo.titulo||'Capítulo'),resumo:n.capitulo.resumo});mundoVivo(w,n);quests(w,n);if(n.estado&&typeof n.estado==='object'){if(n.estado.local&&n.estado.local!==w.estado?.local)delete w.estado?.regiao;w.estado={...w.estado,...n.estado}}if(Array.isArray(n.ganchos))w.ganchos=n.ganchos.filter(g=>typeof g==='string').slice(0,4);
  for(const x of w.log.slice(0,-1))delete x.o;delete w.pend;save()
 }
 function play(w,erro){
@@ -883,16 +1086,16 @@ function minhaHab(w){const n=w.pj.hab;if(n)w.tec=[{nome:n,tipo:'Outras',rank:'C'
 const FICHAS='\n\nFICHAS: a categoria Romance é só para interesse afetivo mútuo e de idades compatíveis; entre menores, apenas sentimentos inocentes, e nunca entre adulto e menor. Em "pessoas", além dos campos pedidos, envie para quem participou da cena "situacao" (onde está, de que lado está, o que perdeu ou ganhou), "objetivo" (o que quer agora) e "lembranca" (uma frase sobre o que viveu com o protagonista nesta cena, ou ""). Se passou um dia ou mais na história, faça até 2 pessoas importantes ausentes avançarem seus objetivos e envie a ficha delas com mudanca 0; o protagonista só descobre isso por um meio plausível. Inclua também no JSON "fatos_permanentes": lista só do que nunca pode ser esquecido e aconteceu nesta cena (morte, promessa, segredo revelado, item importante que mudou de dono, mudança de lado), senão [].\n\nREGRA DOS ACONTECIMENTOS E ARSENAL: antes de narrar, confira era_atual, data_de_hoje, agenda e calendario. Acompanhe o que está para acontecer: prepare os sinais antes, faça o evento acontecer na hora certa e mostre as consequências. Se o protagonista mudar um evento, mantenha a mudança e ajuste o que vem depois. Em obras existentes, respeite o que cada personagem sabe fazer e usa NAQUELA época: nada de jutsu, equipamento ou poder que ele ainda não aprendeu ou obteve, e nada que já perdeu. Em "pessoas", envie para quem participou da cena as listas completas e atuais "jutsus", "equipamentos" e "habilidades" (só o que ele já tem neste momento; lista vazia se não se aplicar).';
 const posse=w=>Object.entries(bolsa(w).inv).filter(([n,q])=>q>0&&(ITENS[n]?.unico||UNICOS.includes(n))).map(([n])=>n);
 function permanentes(w,l){for(const f of Array.isArray(l)?l:[]){const t=typeof f==='string'&&f.trim().slice(0,240);if(t&&!(w.perm||[]).includes(t))(w.perm=w.perm||[]).push(t)}}
-function ficha_npc(x,old){const t=(v,a)=>typeof v==='string'&&v.trim()?v.trim().slice(0,240):a||'',l=t(x.lembranca);return{situacao:t(x.situacao,old?.situacao),objetivo:t(x.objetivo,old?.objetivo),mem:l&&!(old?.mem||[]).includes(l)?(old?.mem||[]).concat(l).slice(-8):old?.mem||[]}}
+function ficha_npc(x,old){const t=(v,a)=>typeof v==='string'&&v.trim()?v.trim().slice(0,240):a||'',l=t(x.lembranca);return{situacao:t(x.situacao,old?.situacao),objetivo:t(x.objetivo,old?.objetivo),mem:l&&!(old?.mem||[]).includes(l)?(old?.mem||[]).concat(l):old?.mem||[]}}
 function fichas(w){const txt=limpa([w.pend?.acao,w.estado?.local,...(w.log||[]).slice(-4).map(x=>(x.a||'')+' '+x.n)].join(' '));
- return(w.pessoas||[]).map(p=>limpa(p.nome).split(' ').some(k=>k.length>2&&txt.includes(k))?p:{nome:p.nome,relacao:p.relacao,confianca:p.confianca,situacao:p.situacao})}
+ return(w.pessoas||[]).map(p=>limpa(p.nome).split(' ').some(k=>k.length>2&&txt.includes(k))?{...p,mem:(p.mem||[]).slice(-8)}:{nome:p.nome,relacao:p.relacao,confianca:p.confianca,situacao:p.situacao})}
 function saber(w){const l=w.pessoas||[];
  show(`<h1 class="c">O que o narrador sabe</h1><p class="s">Corrija o que estiver errado e toque em Salvar.</p><label for="pm">Fatos permanentes (um por linha)</label><textarea id="pm" rows="8">${esc((w.perm||[]).join('\n'))}</textarea>${l.map((p,i)=>`<div class="card"><b>${esc(p.nome)}</b><label for="g${i}">Grupo</label><select id="g${i}">${GRUPOS.map(g=>`<option ${g===(p.categoria||'Conhecidos')?'selected':''}>${g}</option>`).join('')}</select><label for="s${i}">Situação atual</label><textarea id="s${i}">${esc(p.situacao)}</textarea><label for="o${i}">Objetivo</label><textarea id="o${i}">${esc(p.objetivo)}</textarea><label for="l${i}">Lembranças (uma por linha)</label><textarea id="l${i}">${esc((p.mem||[]).join('\n'))}</textarea></div>`).join('')}<button class="p" id="ok">Salvar</button><button id="rec">🔄 Recuperar da história</button><button id="back">Voltar</button>`);
  const v=id=>document.getElementById(id).value.trim(),linhas=id=>v(id).split('\n').map(x=>x.trim()).filter(Boolean);
  nav(w,4);on('back',()=>mais(w));
  on('ok',e=>{if(busy.has(w.id)){e.target.textContent='Espere o narrador terminar';return}w.perm=linhas('pm');l.forEach((p,i)=>{p.categoria=v('g'+i);p.situacao=v('s'+i);p.objetivo=v('o'+i);p.mem=linhas('l'+i)});e.target.textContent=save()?'Salvo ✓':'Não foi possível salvar'});
  on('rec',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}busy.add(w.id);b.disabled=true;b.textContent='Lendo a história...';
-  try{const r=await gemini(REGRA+'Leia a história e recupere, sem inventar, o que o narrador nunca pode esquecer e o estado mais recente de cada pessoa. Responda em JSON: {"fatos_permanentes":[frases],"pessoas":[{"nome":nome exato,"situacao":string,"objetivo":string,"lembranca":string}]}',JSON.stringify({posse_confirmada:posse(w),pessoas:l,fatos:w.fatos,capitulos:w.cap,memorias:w.mem,historia:(w.log||[]).map(x=>({acao:x.a,cena:x.n}))}));
+  try{const r=await gemini(REGRA+'Leia a história e recupere, sem inventar, o que o narrador nunca pode esquecer e o estado mais recente de cada pessoa. Responda em JSON: {"fatos_permanentes":[frases],"pessoas":[{"nome":nome exato,"situacao":string,"objetivo":string,"lembranca":string}]}',JSON.stringify({posse_confirmada:posse(w),pessoas:l,fatos:w.fatos,capitulos:(w.cap||[]).slice(-40),memorias:w.mem,historia:(w.log||[]).slice(-100).map(x=>({acao:x.a,cena:x.n}))}));
    permanentes(w,r.fatos_permanentes);for(const x of r.pessoas||[]){const p=l.find(y=>y.nome===x?.nome);if(p)Object.assign(p,ficha_npc(x,p))}save();busy.delete(w.id);if(document.getElementById('rec')===b)saber(w)}
   catch(x){busy.delete(w.id);b.disabled=false;b.textContent='Tentar de novo';alert(x.message)}})}
 const SOM='worldmind.som';let som={m:true,e:true},ac=null,mus,efx,digitar=null;
@@ -999,8 +1202,8 @@ async function falar(texto,b){
  else b.textContent='Voz indisponível'
 }
 // A cada atualização: mude a VERSAO e a lista NOVIDADES
-const VERSAO='2026-12-27.15';
-const NOVIDADES=['Corrigido o erro ao criar personagem com habilidade.','Dano do combate corrigido e mostrado em cada ação.','Escolha uma habilidade já na criação do personagem.','Traços próprios também para mundos que não são de Naruto.','Grupos de pessoas que abrem pela seta, com Romance.','Pessoas, Arsenal e Mais reorganizados.','Atributos organizados em grupos.','Telas mais limpas e botões mais simples.','A tela não volta mais ao topo ao distribuir pontos ou comprar.','Painel do inimigo bem menor.','Treinos agora aumentam atributos aos poucos.','Técnicas derivadas e combinadas a partir das que você domina.','Vida, energia e estados visíveis na tela da história.','Ferimentos como perna quebrada e choque elétrico.','Novo atributo: Aura assassina.','Combate com iniciativa, sangramento, atordoamento e defesa ativa.','O narrador respeita melhor o que mudou na sua história, como armas que você tomou.','Fatos permanentes e fichas das pessoas, com situação, objetivo e lembranças.','Nova tela em Mais: O que o narrador sabe.'];
+const VERSAO='2026-12-28.12';
+const NOVIDADES=['O mapa desenha o caminho até o destino e o narrador informa em que região você está.','O mapa avisa quando o destino é território estrangeiro ou a viagem é longa.','Nova aba Mundo: mapa com zoom, sua posição e destinos. A história fica na aba História.','Editar mundo não apaga mais calendário, memórias e outros dados.','Meus dados mostra cada mundo e permite arquivar cenas antigas.','Acabaram os cortes automáticos no calendário, notícias, crônica e lembranças.','O narrador agora recebe os próximos eventos da sua agenda.','Restaurar um backup agora pede confirmação e pode ser desfeito.','Se os dados tiverem problema, o Backup permite copiar os dados brutos.','Muito mais espaço para seus mundos e jogos salvos.','Novo em Ajustes: proteger os dados e ver o espaço usado.','O narrador agora relê as últimas 40 cenas (antes, 15).','Corrigido o erro ao criar personagem com habilidade.','Dano do combate corrigido e mostrado em cada ação.','Escolha uma habilidade já na criação do personagem.','Traços próprios também para mundos que não são de Naruto.','Grupos de pessoas que abrem pela seta, com Romance.','Pessoas, Arsenal e Mais reorganizados.','Atributos organizados em grupos.','Telas mais limpas e botões mais simples.','A tela não volta mais ao topo ao distribuir pontos ou comprar.','Painel do inimigo bem menor.','Treinos agora aumentam atributos aos poucos.','Técnicas derivadas e combinadas a partir das que você domina.','Vida, energia e estados visíveis na tela da história.','Ferimentos como perna quebrada e choque elétrico.','Novo atributo: Aura assassina.','Combate com iniciativa, sangramento, atordoamento e defesa ativa.','O narrador respeita melhor o que mudou na sua história, como armas que você tomou.','Fatos permanentes e fichas das pessoas, com situação, objetivo e lembranças.','Nova tela em Mais: O que o narrador sabe.'];
 function janela(titulo,corpo,botao,acao){
  if(document.getElementById('nov'))return;
  const d=document.createElement('div');d.id='nov';
@@ -1010,7 +1213,7 @@ function janela(titulo,corpo,botao,acao){
 function novidades(){
  try{const v=localStorage.getItem('worldmind.versao');if(v===VERSAO)return;
   const marcar=()=>localStorage.setItem('worldmind.versao',VERSAO);
-  if(!v&&!localStorage.getItem(KEY))return marcar();
+  if(!v&&!temDadosSalvos)return marcar();
   janela('🎉 O jogo foi atualizado!',`<p>O que há de novo:</p><ul>${NOVIDADES.map(x=>`<li>${x}</li>`).join('')}</ul>`,'Entendi',marcar)}catch(e){}}
 let ultimaBusca=0;
 const temAviso=()=>'Notification' in window&&'serviceWorker' in navigator;
@@ -1026,11 +1229,14 @@ async function procurarAtualizacao(){
  try{const t=await(await fetch(location.href,{cache:'no-cache'})).text(),m=t.match(/const VERSAO='([^']+)'/);
   if(m&&m[1]!==VERSAO)avisarCelular('🔄 WorldMind atualizado','Toque para abrir a versão nova.');
   if(m&&m[1]!==VERSAO)janela('🔄 Há uma nova versão','<p>Reinicie o jogo para usar a atualização. Seus mundos salvos continuam.</p>','Reiniciar o jogo',()=>location.reload())}catch(e){}}
+(async()=>{
+await iniciar();
 if(temDadosSalvos&&!locked){
  try{const antes=JSON.stringify(dadosSalvos);data=normalizarDados(dadosSalvos);if(JSON.stringify(data)!==antes)save()}
  catch(e){locked=true;aviso='Não consegui validar os dados salvos. Para não apagar nada, o salvamento está desligado. Restaure um backup para continuar.'}
 }
 home();if(typeof window!=='undefined')carregar();novidades();procurarAtualizacao();
+})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)procurarAtualizacao()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
