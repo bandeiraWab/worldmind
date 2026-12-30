@@ -63,6 +63,7 @@ button.ponto{position:absolute;margin:0;padding:0;min-height:0;border:0;border-i
 #m .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:0 0 8px;padding:10px 14px;border:1px solid #e9b65455;border-image:none;border-radius:10px;clip-path:none;background:#0f0c10e6;text-align:left;font-size:1.05rem}#m .mi::before{display:none}
 .mi i{font-style:normal;font-size:1.5rem;width:1.6em;text-align:center}.mi span{flex:1;min-width:0}.mi small{display:block;font:400 .85rem/1.3 "Alegreya Sans",sans-serif;color:var(--soft)}.mi em{font-style:normal;color:var(--gold);font-size:1.4rem}
 #m .mi.perigo{border-color:#d9534f;color:#ff8a86}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}#m .acoes .mi{margin:0;justify-content:center;text-align:center}#m .acoes .mi:disabled{opacity:.4}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -976,7 +977,7 @@ async function turno(w){
   if(o?.nome&&(!w.opo||!mesmoNome(w.opo.nome,o.nome)||!w.opo.vida)){const k=OPO[o.rank]?o.rank:'C',[v,e]=OPO[k];w.opo={amistoso:o.amistoso===true,nome:String(o.nome),rank:k,vida:v,vm:v,en:e,em:e};iniciativa(w)}
   garantirGolpe(w,p,a);
   p.dano=a.ataque===true&&a.possivel!==false?(a.tipo==='taijutsu'?12+bonus(w,'vida')*2+tm(w,'dt')+bonus(w,'precisao')*2:Math.round((t?custoDe(t):+a.custo||15)*.8)+8+((t?t.tipo==='Genjutsu':a.atributo==='Genjutsu')?bonus(w,'ilusao')*2+tm(w,'dg'):0)+tm(w,'dj')+bonus(w,'precisao')*2):0;
-  p.efeito=['sangramento','atordoamento'].includes(a.efeito)?a.efeito:'';p.defesa=a.defesa===true;a.treino=treinoPedido(w,p.acao)||a.treino;p.treino=a.possivel!==false&&Object.hasOwn(w.pj.attr,a.treino)?a.treino:'';if(p.treino&&a.tipo!=='taijutsu')p.custo=Math.max(10,p.custo);else if(p.treino)p.custo=10;p.aura=a.aura===true&&a.possivel!==false;p.ilude=a.tipo==='ilusao';if(p.ilude)p.dano=0;if(a.possivel!==false)potencia(w,p,a);
+  p.efeito=['sangramento','atordoamento'].includes(a.efeito)?a.efeito:'';p.defesa=a.defesa===true;a.treino=treinoPedido(w,p.acao)||a.treino;p.treino=a.possivel!==false&&Object.hasOwn(w.pj.attr,a.treino)?a.treino:'';p.semTreino=false;if(p.treino){if(resta(w,'treino'))acoes(w).treino++;else{p.treino='';p.semTreino=true}}if(p.treino&&a.tipo!=='taijutsu')p.custo=Math.max(10,p.custo);else if(p.treino)p.custo=10;p.aura=a.aura===true&&a.possivel!==false;p.ilude=a.tipo==='ilusao';if(p.ilude)p.dano=0;if(a.possivel!==false)potencia(w,p,a);
   p.perigo=['leve','grave'].includes(a.perigo)?a.perigo:'';p.descanso=['pausa','sono'].includes(a.descanso)?a.descanso:'';
   if(a.possivel===false)p.teste=`Não é possível: ${String(a.motivo||'a situação atual não permite.')}`;
   else if(p.custo>rc.en+p.puxa){p.custo=0;p.puxa=0;p.item='';p.teste=`FALHA: ${energia(w)} insuficiente para essa ação.`;aplicar(w,false)}
@@ -1026,16 +1027,28 @@ function vida(w,erro){
   catch(e){falha=e.message}
   busy.delete(w.id);if(document.getElementById('av')===bt){vida(w,falha);(document.getElementById('op0')||document.getElementById('av'))?.scrollIntoView({block:'center'})}})
 }
+// Ações limitadas por dia do jogo.
+const LIMITE={treino:3,social:3};
+const acoes=w=>{const dia=fmt(w.hoje||{d:1,m:1,a:1});if(w.acoes?.dia!==dia)w.acoes={dia,treino:0,social:0};return w.acoes};
+const resta=(w,t)=>Math.max(0,LIMITE[t]-acoes(w)[t]);
+function botoesDia(w){const b=(id,t,k)=>`<button id="${id}" class="mi"${resta(w,k)?'':' disabled'}><span>${t}<small>${resta(w,k)} de ${LIMITE[k]} hoje</small></span></button>`;
+ return`<div class="acoes">${b('atreino','🥋 Treinar','treino')}${b('asocial','💬 Socializar','social')}</div><div id="escolha"></div>`}
+function ligarDia(w,run){const el=document.getElementById('escolha');if(!el)return;
+ const abrir=(tipo,titulo,lista)=>{if(el.dataset.t===tipo){el.innerHTML='';delete el.dataset.t;return}el.dataset.t=tipo;
+  el.innerHTML=`<p class="s">${titulo}</p>`+lista.map(([n],i)=>`<button class="mi" data-i="${i}">${esc(n)}</button>`).join('');
+  el.querySelectorAll('[data-i]').forEach(o=>o.onclick=()=>{if(busy.has(w.id)||!resta(w,tipo))return;if(tipo==='social')acoes(w).social++;w.pend={acao:lista[o.dataset.i][1]};save();run()})};
+ on('atreino',()=>abrir('treino','O que você quer treinar?',Object.keys(w.pj.attr).map(n=>[n,`Treino meu atributo ${n}.`])));
+ on('asocial',()=>abrir('social','Com quem você quer passar um tempo?',[...(w.pessoas||[]).filter(p=>p.categoria!=='Inimigos').map(p=>[p.nome,`Passo um tempo conversando com ${p.nome}.`]),['Conhecer alguém novo','Saio para conhecer e conversar com alguém.']]))}
 function play(w,erro){
   document.body.dataset.obra=obra(w);
  const p=w.pend,b=busy.has(w.id),jogo=!b&&p?.jogo&&!p.teste;
- show(`<h1>${esc(w.nome)}</h1>${(cronica(w),hud(w))}<button id="cl">📅 Calendário</button>${(w.log||[]).map((x,i)=>`${x.a?`<div class="msg eu"><small>Você</small><p>${esc(x.a)}</p><button class="ouvir" data-i="${i}" data-k="a">🔊 Ouvir</button></div>`:''}${x.t&&x.t!=='Sem teste.'?`<p class="teste">${esc(x.t)}</p>`:''}<div class="msg ia"><small>Narrador</small><p class="nar">${esc(x.n)}</p><button class="ouvir" data-i="${i}" data-k="n">🔊 Ouvir</button></div>`).join('')}${p?`<div class="msg eu"><small>Você (aguardando)</small><p>${esc(p.acao)||(p.continua?'Continuar a história':'Começar a história')}</p></div>`:''}${erro?`<p class="teste" role="alert"><b>${esc(erro)}</b></p>`:''}${b?'<p>O narrador está escrevendo…</p>':jogo?'':p?'<button class="p" id="re">Tentar de novo</button>':w.log?.length?'<label for="act">O que você faz?</label><textarea id="act" rows="3"></textarea><button class="p" id="send">Agir</button><button id="cont">▶ Continuar a história</button>':'<button class="p" id="start">Começar aventura</button>'}<button id="back">Voltar</button>`);
+ show(`<h1>${esc(w.nome)}</h1>${(cronica(w),hud(w))}<button id="cl">📅 Calendário</button>${(w.log||[]).map((x,i)=>`${x.a?`<div class="msg eu"><small>Você</small><p>${esc(x.a)}</p><button class="ouvir" data-i="${i}" data-k="a">🔊 Ouvir</button></div>`:''}${x.t&&x.t!=='Sem teste.'?`<p class="teste">${esc(x.t)}</p>`:''}<div class="msg ia"><small>Narrador</small><p class="nar">${esc(x.n)}</p><button class="ouvir" data-i="${i}" data-k="n">🔊 Ouvir</button></div>`).join('')}${p?`<div class="msg eu"><small>Você (aguardando)</small><p>${esc(p.acao)||(p.continua?'Continuar a história':'Começar a história')}</p></div>`:''}${erro?`<p class="teste" role="alert"><b>${esc(erro)}</b></p>`:''}${b?'<p>O narrador está escrevendo…</p>':jogo?'':p?'<button class="p" id="re">Tentar de novo</button>':w.log?.length?botoesDia(w)+'<label for="act">O que você faz?</label><textarea id="act" rows="3"></textarea><button class="p" id="send">Agir</button><button id="cont">▶ Continuar a história</button>':'<button class="p" id="start">Começar aventura</button>'}<button id="back">Voltar</button>`);
  nav(w,0);
  const parar=jogo&&minijogo(w,()=>run());
  m.querySelectorAll('.ouvir').forEach(o=>o.onclick=()=>falar(w.log[o.dataset.i][o.dataset.k],o));
  tela=w.id;
  const run=async()=>{if(busy.has(w.id))return;busy.add(w.id);play(w);let e='';try{await turno(w)}catch(x){e=x.message}busy.delete(w.id);if(!e&&!w.pend)digitar=w.id;if(tela===w.id)play(w,e)};
- on('back',()=>view(w));on('cl',()=>calendario(w));if(parar)parar();
+ on('back',()=>view(w));on('cl',()=>calendario(w));if(parar)parar();ligarDia(w,run);
  if(document.getElementById('re'))on('re',run);
  if(document.getElementById('start'))on('start',()=>{w.pend={acao:''};save();run()});
  if(document.getElementById('cont'))on('cont',()=>{w.pend={acao:'',continua:true};save();run()});
@@ -1069,7 +1082,7 @@ function condicoes(w,l){const r=recursos(w),alvos=[r,w.opo].filter(Boolean);
  for(const x of Array.isArray(l)?l:[]){const a=x?.alvo==='oponente'?w.opo:r,n=String(x?.nome||'').trim().slice(0,60);if(!a||!n)continue;a.cond=(a.cond||[]).filter(c=>limpa(c.nome)!==limpa(n));if(x.acao!=='remover')a.cond.push({nome:n,cenas:Math.max(0,Math.min(10,Math.round(+x.cenas)||0))})}}
 function aura(w,p){const o=w.opo;if(!p.aura||!o?.vida)return;if((w.pj.attr['Aura assassina']||10)>=[10,12,15,19,24]['DCBAS'.indexOf(o.rank)]){o.atord=2;p.teste+=` Sua aura assassina paralisou ${o.nome}.`}else p.teste+=` ${o.nome} resistiu à sua aura.`}
 const meta=v=>3+Math.floor(Math.max(0,v-10)/3);
-function treinar(w,p){const n=p.treino,v=w.pj.attr[n];if(!n)return;if(v>=30){p.teste+=` ${n} já está no máximo (30).`;return}const t=w.treino=w.treino||{};
+function treinar(w,p){if(p.semTreino){p.teste+=' Você já usou os treinos de hoje: este não contou.';return}const n=p.treino,v=w.pj.attr[n];if(!n)return;if(v>=30){p.teste+=` ${n} já está no máximo (30).`;return}const t=w.treino=w.treino||{};
  t[n]=(t[n]||0)+(p.crit?2:1);
  if(t[n]>=meta(v)){t[n]=v+1>=30?0:t[n]-meta(v);w.pj.attr[n]=v+1;p.teste+=` Seu treino deu resultado: ${n} subiu para ${v+1}.`}else p.teste+=` Treino de ${n}: progressão ${t[n]}/${meta(v)}.`}
 function praticar(w,p){
