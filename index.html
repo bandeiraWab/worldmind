@@ -57,6 +57,12 @@ button.ponto{position:absolute;margin:0;padding:0;min-height:0;border:0;border-i
 .at-treino{margin:4px 0 0;font-size:.85rem;opacity:.75}
 .at details summary{padding:8px 0 0;color:var(--gold);cursor:pointer}.at h3{font:700 .95rem Alegreya,serif;color:var(--gold);margin:12px 0 2px}.at details p{margin:0 0 4px}
 .at-feito{display:grid;grid-template-columns:3.4em 1fr;gap:6px;opacity:.6}.at-feito.ok{opacity:1}
+.at-c{display:flex;align-items:center;gap:4px}.at-c output{min-width:2.2em;text-align:center;font:700 1.4rem Alegreya,serif;color:var(--gold)}.at-c output.novo{color:#5fe08a}
+.at .at-c button{display:block;width:36px;height:36px;min-height:0;margin:0;padding:0;border:1px solid var(--gold);border-image:none;border-radius:50%;clip-path:none;background:#3a2708;font:700 1.4rem/1 sans-serif}.at .at-c button::before{display:none}.at .at-c button:disabled{opacity:.3}
+.mh{font-size:1.1rem;margin:18px 0 6px}
+#m .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:0 0 8px;padding:10px 14px;border:1px solid #e9b65455;border-image:none;border-radius:10px;clip-path:none;background:#0f0c10e6;text-align:left;font-size:1.05rem}#m .mi::before{display:none}
+.mi i{font-style:normal;font-size:1.5rem;width:1.6em;text-align:center}.mi span{flex:1;min-width:0}.mi small{display:block;font:400 .85rem/1.3 "Alegreya Sans",sans-serif;color:var(--soft)}.mi em{font-style:normal;color:var(--gold);font-size:1.4rem}
+#m .mi.perigo{border-color:#d9534f;color:#ff8a86}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -238,7 +244,7 @@ function nav(w,atual){
  const R=recursos(w),mini=(n,v,x,cor)=>`<div style="flex:1;min-width:0;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;line-height:1.3">${n}<br>${v}/${x}<div style="height:7px;background:#333;border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.min(100,v/x*100)}%;background:${cor}"></div></div></div>`;
  m.insertAdjacentHTML('afterbegin','<style>.vc{display:none}</style><div style="height:64px"></div>');
  m.insertAdjacentHTML('beforeend',`<div style="position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;background:#0b0914ee;border-bottom:1px solid #d4a94a;pointer-events:none">${mini('❤️ Vida',R.vida,maxV(w),'#d9534f')}${mini('🔷 '+esc(energia(w)),R.en,maxE(w),'#4aa3ff')}${mini('🍙 Fome',Math.round(fome(w)),100,'#e9a23b')}<b style="color:#ffd77a;font-size:14px;white-space:nowrap">💰 ${bolsa(w).ryo} ${moeda(w)}</b></div>`);
- const t=[['🗺','Mundo',mapa],['◈','História',play],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
+ const t=[['🗺','Mundo',mapa],['◈','História',vida],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
  m.insertAdjacentHTML('beforeend',`<nav>${t.map(([i,n],k)=>`<button id="n${k}" class="${k===atual+1?'p':''}">${i}<br>${n}</button>`).join('')}</nav>`);
  t.forEach((x,k)=>on('n'+k,()=>x[2](w)))
 }
@@ -297,13 +303,13 @@ function view(w){
  const nova=(w.miss||[]).some(q=>q.status==='oferta')?' (nova)':'';
  show(`<h1 class="c">${esc(w.nome)}</h1><p class="c">${esc(w.pj.nome)}</p>${(cronica(w),'')}<button class="w" id="cl">📅 Calendário</button><button class="w p" id="go">Continuar história</button>`);
  nav(w,-1);
- on('go',()=>play(w));on('cl',()=>calendario(w))
+ on('go',()=>vida(w));on('cl',()=>calendario(w))
 }
 function ficha(w){
  recursos(w);
  const livres=(nivel(w)-1)*3-(w.gastos||0),at=Object.entries(w.pj.attr);
  show(`<h1>${esc(w.pj.nome)}</h1>${(cronica(w),'')}<div class="card"><b>Nível ${nivel(w)}</b><p class="s">${(w.xp||0)%50}/50 de experiência</p><details><summary>Como subir de nível</summary><p class="s"> a cada 50 de experiência você ganha 1 nível e 3 pontos de atributo. Teste: crítico 15, sucesso 10, falha 3 (muda com o ritmo do mundo). Missões: D 20, C 40, B 70, A 110, S 160.</p></details><p class="s">${livres>0?'':`Faltam ${50-(w.xp||0)%50} de experiência para o próximo nível.`} Cada nível dá +5 de ${energia(w)} máximo.</p><div class="bar"><i style="width:${(w.xp||0)%50*2}%"></i></div><p><b>⚔️ Combate ${nivel(w)*10+at.reduce((x,[,v])=>x+v,0)}</b></p>${atributos(w,at,livres)}</div><details class="card"><summary><b>Aparência e história</b></summary>${cartaoApar(w)}${cartaoCronica(w)}<p class="s">${esc(w.pj.origem)}</p><p>${esc(w.pj.desc)}</p></details><div class="card"><b>Traços</b>${!ehNaruto(w)&&!w.opc?'<p class="s">Este mundo ainda não tem traços próprios.</p><button class="p" id="gtr">Criar traços deste mundo</button>':w.pj.tracos?cartaoTracos(w):camposTracos()+'<button id="deft">Definir traços (só uma vez)</button>'}</div><details class="card"><summary><b>Situação atual</b></summary>${Object.entries({idade:'Idade',local:'Local',data_hora:'Data e hora',situacao:'Situação',objetivos:'Objetivos',missoes:'Missões'}).map(([k,n])=>w.estado?.[k]?`<p><b>${n}:</b> ${esc(w.estado[k])}</p>`:'').join('')}</details>`);
- nav(w,1);if(document.getElementById('gtr'))on('gtr',e=>criarTracos(w,e.target));if(document.getElementById('defa'))on('defa',()=>{w.pj.aparencia=montarApar(lerApar());save();ficha(w)});if(document.getElementById('deft'))on('deft',()=>{w.pj.tracos=sortearTracos(document.getElementById('tr0').value,document.getElementById('tr1').value);const x=recursos(w);x.vida=Math.min(x.vida,maxV(w));x.en=Math.min(x.en,maxE(w));save();ficha(w)});if(livres>0)at.forEach(([n],k)=>on('up'+k,()=>{w.pj.attr[n]++;w.gastos=(w.gastos||0)+1;save();ficha(w)}))
+ nav(w,1);if(document.getElementById('gtr'))on('gtr',e=>criarTracos(w,e.target));if(document.getElementById('defa'))on('defa',()=>{w.pj.aparencia=montarApar(lerApar());save();ficha(w)});if(document.getElementById('deft'))on('deft',()=>{w.pj.tracos=sortearTracos(document.getElementById('tr0').value,document.getElementById('tr1').value);const x=recursos(w);x.vida=Math.min(x.vida,maxV(w));x.en=Math.min(x.en,maxE(w));save();ficha(w)});ligarAtributos(w,at,livres)
 }
 const GRUPOS=['Conhecidos','Amigos','Família','Romance','Rivais','Inimigos','Superiores'];
 const laco=v=>v<=-50?'Hostil':v<-10?'Desconfiança':v<20?'Neutro':v<50?'Simpatia':v<80?'Confiança':'Laço forte';
@@ -362,8 +368,8 @@ function comida(w,aviso=''){
 }
 function mais(w){
  const nova=(w.miss||[]).some(q=>q.status==='oferta')?' (nova)':'';
- const bt=(id,t)=>`<button id="${id}" style="margin:0">${t}</button>`,g=(t,x)=>`<h2 style="font-size:1.1rem;margin-top:14px">${t}</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${x}</div>`;
- show(`<h1>${esc(w.nome)}</h1>${g('Aventura',bt('inv','🎒 Inventário')+bt('lj','🛒 Loja')+bt('ms','📜 Missões'+nova)+bt('cd','📅 Calendário')+bt('cm',`🍙 Comida (${fome(w)}%)`))}${g('Registros',bt('mm','📖 Memórias')+bt('ix','📕 Índice')+bt('sb','🧠 Narrador'))}${g('Jogo',bt('aj','⚙️ Ajustes'))}`);
+ const bt=(id,ic,t,d)=>`<button id="${id}" class="mi"><i aria-hidden="true">${ic}</i><span>${t}<small>${d}</small></span><em aria-hidden="true">›</em></button>`,g=(t,x)=>`<h2 class="mh">${t}</h2>${x}`;
+ show(`<h1>${esc(w.nome)}</h1>${g('Aventura',bt('ms','📜','Missões'+nova,'Ofertas e missões do time')+bt('cd','📅','Calendário','Datas e acontecimentos'))}${g('Mochila e sustento',bt('inv','🎒','Inventário','O que você carrega')+bt('lj','🛒','Loja','Comprar itens')+bt('cm','🍙',`Comida (${fome(w)}%)`,'Alimentação do personagem'))}${g('Registros',bt('mm','📖','Memórias','Sua trajetória até aqui')+bt('ix','📕','Índice','O que já foi descoberto')+bt('sb','🧠','Narrador','Ver e corrigir o que ele sabe'))}${g('Jogo',bt('aj','⚙️','Ajustes','Salvar, backup, IA e som'))}`);
  nav(w,4);on('inv',()=>loja(w,true));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('cd',()=>calendario(w));on('cm',()=>comida(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('sb',()=>saber(w));on('aj',()=>ajustes(w))}
 const ARQUIVO='worldmind.arquivo.',MANTER=200;
 const lerArquivo=async id=>db?interpretar(await idbLer(ARQUIVO+id))||[]:[];
@@ -401,7 +407,8 @@ async function protecao(w,pedir){
  nav(w,4);ligarMundos(()=>protecao(w));on('back',()=>ajustes(w));if(ok===false)on('pedir',()=>protecao(w,true))
 }
 function ajustes(w){
- show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p><button class="w" id="ia">✨ Preencher abas com IA</button><button class="w" id="cp">📖 Capítulos</button><button class="w" id="sv">💾 Salvar jogo</button><button class="w" id="ld">📂 Carregar jogo salvo</button><button class="w" id="ed">Editar mundo</button><button class="w" id="bkp">📋 Backup</button><button class="w" id="prot">🛡️ Proteger meus dados</button><button class="w" id="cfg">IA, som e sugestões</button><button class="w" id="menu">Menu principal</button><button class="w" id="del">Apagar mundo</button><button class="w" id="volta">Voltar</button>`);
+ const bt=(id,t,c='')=>`<button id="${id}" class="mi${c}">${t}</button>`,g=(t,x)=>`<h2 class="mh">${t}</h2>${x}`;
+ show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p>${g('Salvamento',bt('sv','💾 Salvar jogo')+bt('ld','📂 Carregar jogo salvo')+bt('bkp','📋 Backup')+bt('prot','🛡️ Proteger meus dados'))}${g('Mundo',bt('cp','📖 Capítulos')+bt('ia','✨ Preencher abas com IA')+bt('ed','✏️ Editar mundo'))}${g('Preferências',bt('cfg','🔧 IA, som e sugestões'))}${g('Sair',bt('volta','↩️ Voltar')+bt('menu','🏠 Menu principal'))}${g('Zona de perigo',bt('del','🗑️ Apagar mundo',' perigo'))}`);
  nav(w,4);on('volta',()=>mais(w));on('bkp',backup);on('prot',()=>protecao(w));on('cp',()=>capitulos(w));
  on('sv',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}b.textContent=await gravarPonto(w)?'Jogo salvo ✓':'Sem espaço para salvar'});
  on('ld',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
@@ -619,7 +626,7 @@ function agendaIA(w){
  const h=ordem(w.hoje);
  return [...l.filter(e=>ordem(e)<h).slice(-20),...l.filter(e=>ordem(e)===h),...l.filter(e=>ordem(e)>h).slice(0,40)]
 }
-const ctx=(w,cenas=15)=>JSON.stringify({mundo:{nome:w.nome,genero:w.genero,descricao:w.desc,periodo:w.epoca,dificuldade:w.dif,estilo:w.estilo,progressao:w.ritmo},personagem:w.pj,fama:`${w.fama||0} (${titulo(w.fama||0)})`,tracos:meus(w).map(n=>`${n}: ${TR[n].bom}; ${TR[n].ruim}`),capacidades:capacidades(w),arsenal:w.tec,posse_confirmada:posse(w),fatos_permanentes:w.perm||[],pessoas:fichas(w),fatos:(w.fatos||[]).slice(-150),ganchos:w.ganchos,capitulos_anteriores:(w.cap||[]).slice(-40),memorias_da_vida:(w.mem||[]).slice(-60),calendario:w.cal,era_atual:ERAS[w.era]&&ehNaruto(w)?{nome:ERAS[w.era][0],acontecimentos:ERAS[w.era][2],eras_passadas:ERAS.slice(0,w.era).map(e=>e[0])}:null,data_de_hoje:w.hoje?fmt(w.hoje):null,hora:relogio(w),saciedade:Math.round(w.fome??100),tecnicas_esquecidas:w.esquecidas||[],agenda:agendaIA(w).map(e=>({data:fmt(e),quem:e.quem,evento:e.texto,situacao:!w.hoje?'sem data atual':ordem(e)>ordem(w.hoje)?'futuro':'já chegou'})),bastidores_secretos:(w.bast||[]).slice(-15),estado:w.estado,missoes:[...(w.miss||[]).filter(q=>q.status==='concluida').slice(-20),...(w.miss||[]).filter(q=>q.status!=='concluida')],recursos:recursos(w),oponente:w.opo,atributos:w.pj.attr,funcao_dos_atributos:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,`${v}: ${funcao(n)}`])),feitos_possiveis:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,feitos(w,n)[MARCOS.findLastIndex(x=>v>=x)]||''])),nivel:nivel(w),bolsa:bolsa(w).inv,ryo:w.ryo,ultimosTurnos:(w.log||[]).slice(-cenas).map(({o,...x})=>x)});
+const ctx=(w,cenas=15)=>JSON.stringify({mundo:{nome:w.nome,genero:w.genero,descricao:w.desc,periodo:w.epoca,dificuldade:w.dif,estilo:w.estilo,progressao:w.ritmo},personagem:w.pj,linha_da_vida:(w.vida||[]).slice(-80).map(x=>`${x.idade} anos: ${x.resumo}`),fama:`${w.fama||0} (${titulo(w.fama||0)})`,tracos:meus(w).map(n=>`${n}: ${TR[n].bom}; ${TR[n].ruim}`),capacidades:capacidades(w),arsenal:w.tec,posse_confirmada:posse(w),fatos_permanentes:w.perm||[],pessoas:fichas(w),fatos:(w.fatos||[]).slice(-150),ganchos:w.ganchos,capitulos_anteriores:(w.cap||[]).slice(-40),memorias_da_vida:(w.mem||[]).slice(-60),calendario:w.cal,era_atual:ERAS[w.era]&&ehNaruto(w)?{nome:ERAS[w.era][0],acontecimentos:ERAS[w.era][2],eras_passadas:ERAS.slice(0,w.era).map(e=>e[0])}:null,data_de_hoje:w.hoje?fmt(w.hoje):null,hora:relogio(w),saciedade:Math.round(w.fome??100),tecnicas_esquecidas:w.esquecidas||[],agenda:agendaIA(w).map(e=>({data:fmt(e),quem:e.quem,evento:e.texto,situacao:!w.hoje?'sem data atual':ordem(e)>ordem(w.hoje)?'futuro':'já chegou'})),bastidores_secretos:(w.bast||[]).slice(-15),estado:w.estado,missoes:[...(w.miss||[]).filter(q=>q.status==='concluida').slice(-20),...(w.miss||[]).filter(q=>q.status!=='concluida')],recursos:recursos(w),oponente:w.opo,atributos:w.pj.attr,funcao_dos_atributos:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,`${v}: ${funcao(n)}`])),feitos_possiveis:Object.fromEntries(Object.entries(w.pj.attr).map(([n,v])=>[n,feitos(w,n)[MARCOS.findLastIndex(x=>v>=x)]||''])),nivel:nivel(w),bolsa:bolsa(w).inv,ryo:w.ryo,ultimosTurnos:(w.log||[]).slice(-cenas).map(({o,...x})=>x)});
 const REGRA=`A HISTÓRIA DESTE JOGO VALE MAIS QUE A OBRA ORIGINAL: fatos_permanentes, posse_confirmada e as fichas em pessoas são verdade. Cada item de posse_confirmada está com o protagonista: o antigo dono NÃO o tem e não pode usá-lo, a menos que a história mostre em cena que ele o recuperou. Quem mudou de lado continua do novo lado.\n\n`;
 const MESTRE=`Você é o MESTRE de um RPG narrativo de mundo aberto, em português do Brasil. Não escreve uma história pronta: simula um mundo vivo, coerente e dinâmico, onde o usuário é o protagonista. Você controla o mundo, os NPCs, organizações, tempo, economia, política, conflitos e consequências.
 
@@ -842,7 +849,7 @@ function loja(w,meu){
   liga('v',()=>{w.inv[n]--;w.ryo+=i.preco/2})});
  nav(w,4);on('back',()=>mais(w));if(meu)on('acha',e=>procurarItens(w,e.target))
 }
-const treinoPedido=(w,acao)=>{const a=limpa(acao).replace(/(campo|area|local|arena) de trein\w*/g,'');return /\b(trein(o|ar|ando|arei|amos|armos|a|e|ei)|pratic(o|ar|ando|arei|amos|armos|a|ei))\b/.test(a)?Object.keys(w.pj.attr).filter(n=>n!=='Aura assassina'&&a.includes(limpa(n))).sort((x,y)=>y.length-x.length)[0]||'':''};
+const treinoPedido=(w,acao)=>{const a=limpa(acao).replace(/(campo|area|local|arena) de trein\w*/g,'');return /\b(trein(o|ar|ando|arei|amos|armos|a|e|ei)|pratic(o|ar|ando|arei|amos|armos|a|ei))\b/.test(a)?Object.keys(w.pj.attr).filter(n=>a.includes(limpa(n))).sort((x,y)=>y.length-x.length)[0]||(/\baura\b/.test(a)?'Aura assassina':''):''};
 const relogio=w=>{const h=w.hora??480;return`${String(Math.floor(h/60)).padStart(2,'0')}:${String(h%60).padStart(2,'0')}`};
 function passarTempo(w,p){
  const min=p.descanso==='sono'?Math.max(480,p.min||0):p.treino?Math.max(120,p.min||0):p.descanso?Math.max(30,p.min||0):Math.max(5,p.min||0);
@@ -969,7 +976,7 @@ async function turno(w){
   if(o?.nome&&(!w.opo||!mesmoNome(w.opo.nome,o.nome)||!w.opo.vida)){const k=OPO[o.rank]?o.rank:'C',[v,e]=OPO[k];w.opo={amistoso:o.amistoso===true,nome:String(o.nome),rank:k,vida:v,vm:v,en:e,em:e};iniciativa(w)}
   garantirGolpe(w,p,a);
   p.dano=a.ataque===true&&a.possivel!==false?(a.tipo==='taijutsu'?12+bonus(w,'vida')*2+tm(w,'dt')+bonus(w,'precisao')*2:Math.round((t?custoDe(t):+a.custo||15)*.8)+8+((t?t.tipo==='Genjutsu':a.atributo==='Genjutsu')?bonus(w,'ilusao')*2+tm(w,'dg'):0)+tm(w,'dj')+bonus(w,'precisao')*2):0;
-  p.efeito=['sangramento','atordoamento'].includes(a.efeito)?a.efeito:'';p.defesa=a.defesa===true;a.treino=treinoPedido(w,p.acao)||a.treino;p.treino=a.possivel!==false&&a.treino!=='Aura assassina'&&Object.hasOwn(w.pj.attr,a.treino)?a.treino:'';if(p.treino&&a.tipo!=='taijutsu')p.custo=Math.max(10,p.custo);else if(p.treino)p.custo=10;p.aura=a.aura===true&&a.possivel!==false;p.ilude=a.tipo==='ilusao';if(p.ilude)p.dano=0;if(a.possivel!==false)potencia(w,p,a);
+  p.efeito=['sangramento','atordoamento'].includes(a.efeito)?a.efeito:'';p.defesa=a.defesa===true;a.treino=treinoPedido(w,p.acao)||a.treino;p.treino=a.possivel!==false&&Object.hasOwn(w.pj.attr,a.treino)?a.treino:'';if(p.treino&&a.tipo!=='taijutsu')p.custo=Math.max(10,p.custo);else if(p.treino)p.custo=10;p.aura=a.aura===true&&a.possivel!==false;p.ilude=a.tipo==='ilusao';if(p.ilude)p.dano=0;if(a.possivel!==false)potencia(w,p,a);
   p.perigo=['leve','grave'].includes(a.perigo)?a.perigo:'';p.descanso=['pausa','sono'].includes(a.descanso)?a.descanso:'';
   if(a.possivel===false)p.teste=`Não é possível: ${String(a.motivo||'a situação atual não permite.')}`;
   else if(p.custo>rc.en+p.puxa){p.custo=0;p.puxa=0;p.item='';p.teste=`FALHA: ${energia(w)} insuficiente para essa ação.`;aplicar(w,false)}
@@ -982,8 +989,42 @@ async function turno(w){
  (w.log=w.log||[]).push({a:p.acao,t:p.teste,n:n.narracao,o:(Array.isArray(n.opcoes)?n.opcoes:[]).filter(x=>typeof x==='string'&&x.trim()).slice(0,3)});
  w.fatos=(w.fatos||[]).concat(Array.isArray(n.fatos)?n.fatos.filter(f=>typeof f==='string').slice(0,3):[]);
  {const d=Math.max(0,Math.min(5000,Math.round(+n.dinheiro_ganho)||0));if(d){bolsa(w).ryo+=d;w.log[w.log.length-1].t+=` Ganhou ${d} ${moeda(w)}.`}}
- {const g=ganhar(w,n.itens_ganhos);if(g.length)w.log[w.log.length-1].t+=` Obteve: ${g.join(', ')}.`}if(n.em_combate===false)delete w.opo;lembrar(w,n.memoria);if(w.opo){w.opo.en=Math.max(0,w.opo.en-Math.max(0,Math.min(80,Math.round(+n.oponente_gasto)||0)));if(n.combate_fim===true)delete w.opo}condicoes(w,n.condicoes);{const g=Math.max(0,Math.min(2,Math.round(+n.aura_ganho)||0));if(g&&w.pj.attr['Aura assassina']<30){w.pj.attr['Aura assassina']=Math.min(30,w.pj.attr['Aura assassina']+g);w.log[w.log.length-1].t+=` Aura assassina +${g}.`}}registrar(w,n);evoluir(w);if(n.capitulo&&typeof n.capitulo.resumo==='string')(w.cap=w.cap||[]).push({titulo:String(n.capitulo.titulo||'Capítulo'),resumo:n.capitulo.resumo});mundoVivo(w,n);quests(w,n);if(n.estado&&typeof n.estado==='object'){if(n.estado.local&&n.estado.local!==w.estado?.local)delete w.estado?.regiao;w.estado={...w.estado,...n.estado}}if(Array.isArray(n.ganchos))w.ganchos=n.ganchos.filter(g=>typeof g==='string').slice(0,4);
+ {const g=ganhar(w,n.itens_ganhos);if(g.length)w.log[w.log.length-1].t+=` Obteve: ${g.join(', ')}.`}if(n.em_combate===false)delete w.opo;lembrar(w,n.memoria);if(w.opo){w.opo.en=Math.max(0,w.opo.en-Math.max(0,Math.min(80,Math.round(+n.oponente_gasto)||0)));if(n.combate_fim===true)delete w.opo}condicoes(w,n.condicoes);{const g=Math.max(0,Math.min(2,Math.round(+n.aura_ganho)||0));if(g&&p.treino!=='Aura assassina'&&w.pj.attr['Aura assassina']<30){w.pj.attr['Aura assassina']=Math.min(30,w.pj.attr['Aura assassina']+g);w.log[w.log.length-1].t+=` Aura assassina +${g}.`}}registrar(w,n);evoluir(w);if(n.capitulo&&typeof n.capitulo.resumo==='string')(w.cap=w.cap||[]).push({titulo:String(n.capitulo.titulo||'Capítulo'),resumo:n.capitulo.resumo});mundoVivo(w,n);quests(w,n);if(n.estado&&typeof n.estado==='object'){if(n.estado.local&&n.estado.local!==w.estado?.local)delete w.estado?.regiao;w.estado={...w.estado,...n.estado}}if(Array.isArray(n.ganchos))w.ganchos=n.ganchos.filter(g=>typeof g==='string').slice(0,4);
  for(const x of w.log.slice(0,-1))delete x.o;delete w.pend;save()
+}
+function lembrar(w,r){
+ permanentes(w,(Array.isArray(r.marcos)?r.marcos:[]).slice(0,3));
+ for(const x of Array.isArray(r.pessoas)?r.pessoas:[]){const p=(w.pessoas||[]).find(y=>y.nome===x?.nome),l=String(x?.lembranca||'').trim().slice(0,200);if(p&&l)p.mem=[...(p.mem||[]),l].slice(-20)}}
+function guardarEvento(w,e){const t=String(e?.situacao||'').trim().slice(0,600),o=(Array.isArray(e?.opcoes)?e.opcoes:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,120)).slice(0,3);w.evento=t&&o.length?{situacao:t,opcoes:o}:null}
+async function decidir(w,escolha,bt){
+ if(busy.has(w.id)||!w.evento)return;const e=w.evento,tela=document.getElementById('minha');busy.add(w.id);bt.textContent='Vendo o que acontece…';let falha='';
+ try{const r=await gemini(REGRA+'O protagonista escolheu como agir no evento. Conte a consequência em 1 parágrafo, justa com os atributos, podendo dar errado. Responda em JSON: {"texto":string,"resumo":frase curta com a situação e a escolha,"marcos":[até 3 fatos inesquecíveis, ou vazio],"pessoas":[{"nome":nome exato das fichas,"lembranca":string}]}',JSON.stringify({evento:e.situacao,escolha,jogo:JSON.parse(ctx(w,5))}));
+  const txt=String(r?.texto||'').trim().slice(0,1500);if(!txt)throw Error('A IA não respondeu. Tente de novo.');lembrar(w,r);
+  (w.vida=w.vida||[]).push({idade:parseInt(w.pj.idade)||12,txt:`${e.situacao}\n\nVocê: ${escolha}\n\n${txt}`,resumo:String(r.resumo||txt).slice(0,200)});w.evento=null;save()}
+ catch(x){falha=x.message}
+ busy.delete(w.id);if(document.getElementById('minha')===tela)vida(w,falha)}
+function viver(w){const e=w.evento;if(!e||busy.has(w.id)||w.pend)return;const a=document.getElementById('minha').value.trim();
+ (w.vida=w.vida||[]).push({idade:parseInt(w.pj.idade)||12,txt:e.situacao,resumo:e.situacao.slice(0,200),ganho:'Vivido em cena livre'});
+ w.pend={acao:`Começa esta cena: ${e.situacao}${a?' Eu faço: '+a:''}`};w.evento=null;save();play(w);document.getElementById('re')?.click()}
+function avancar(w,foco,r){
+ const txt=String(r?.texto||'').trim().slice(0,1500);if(!txt)throw Error('A IA não contou o que aconteceu. Tente de novo.');
+ const idade=parseInt(w.pj.idade)||12;w.meses=(w.meses||0)+6;if(w.meses>=12){w.meses-=12;w.pj.idade=String(idade+1)}
+ w.hoje=somar(w.hoje||{d:1,m:1,a:1},0,6);w.fome=100;bolsa(w);const R=recursos(w);let ganho='';
+ if(foco==='Missões'){w.ryo+=400;ganho='+400 Ryō'}
+ else if(Object.hasOwn(w.pj.attr,foco)){const t=w.treino=w.treino||{};let v=w.pj.attr[foco];const antes=v;t[foco]=(t[foco]||0)+4;while(v<30&&t[foco]>=meta(v)){t[foco]-=meta(v);v++}if(v>=30)t[foco]=0;w.pj.attr[foco]=v;ganho=v>antes?`${foco} +${v-antes}`:`${foco}: progresso no treino`}
+ R.vida=maxV(w);R.en=maxE(w);
+ lembrar(w,r);guardarEvento(w,r.evento);
+ (w.vida=w.vida||[]).push({idade:parseInt(w.pj.idade)||idade,txt,resumo:String(r.resumo||txt).slice(0,200),ganho})}
+function vida(w,erro){
+ if(!w.log?.length)return play(w);
+ const b=busy.has(w.id),preso=w.pend||w.opo;
+ show(`<h1 class="c">Linha da vida</h1><p class="c">${esc(w.pj.nome)}, ${esc(String(w.pj.idade||12))} anos</p>${(w.vida||[]).map(x=>`<div class="card"><b>${x.idade} anos</b><p style="white-space:pre-wrap">${esc(x.txt)}</p><p class="s">${esc(x.ganho||'')}</p></div>`).join('')||'<p class="card">Sua linha do tempo começa no primeiro avanço.</p>'}${erro?`<p class="teste" role="alert">${esc(erro)}</p>`:''}${preso?'<p class="card">Termine a cena em andamento para avançar.</p>':w.evento?`<div class="card"><b>⚡ Acontece agora</b><p>${esc(w.evento.situacao)}</p></div>${w.evento.opcoes.map((o,i)=>`<button class="w" id="op${i}">${esc(o)}</button>`).join('')}<label for="minha">Ou escreva a sua ação</label><textarea id="minha" rows="2"></textarea><button class="w p" id="fazer">Fazer isso</button><button class="w" id="viver">⚔ Viver como cena livre</button>`:`<label for="foco">Foco dos próximos 6 meses</label><select id="foco">${[...Object.keys(w.pj.attr),'Missões'].map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="w p" id="av" ${b?'disabled':''}>${b?'O tempo está passando…':'⏩ Avançar 6 meses'}</button>`}<button class="w" id="livre">Cena livre</button>`);
+ nav(w,0);on('livre',()=>play(w));
+ if(!preso&&w.evento){w.evento.opcoes.forEach((o,i)=>on('op'+i,e=>decidir(w,o,e.currentTarget)));on('fazer',e=>{const a=document.getElementById('minha').value.trim();if(a)decidir(w,a,e.currentTarget)});on('viver',()=>viver(w))}
+ if(!preso&&!w.evento)on('av',async()=>{if(busy.has(w.id))return;const foco=document.getElementById('foco').value,bt=document.getElementById('av');busy.add(w.id);bt.disabled=true;bt.textContent='O tempo está passando…';let falha='';
+  try{avancar(w,foco,await gemini(REGRA+'Avance 6 meses na vida do protagonista, com o foco informado. Conte em 1 a 2 parágrafos o que aconteceu com ele, com a vila e com as pessoas próximas, respeitando a época, a linha_da_vida e os fatos. O mundo age sozinho: rivais, mestres e amigos tomam decisões, e escolhas antigas voltam. Não mate o protagonista nem decida por ele nada irreversível. Responda em JSON: {"texto":string,"resumo":frase curta,"marcos":[até 3 fatos que nunca podem ser esquecidos, ou vazio],"evento":{"situacao":uma situação nova que exige uma decisão agora,"opcoes":[3 ações curtas e diferentes]},"pessoas":[{"nome":nome exato de quem já está nas fichas,"lembranca":string}]}',JSON.stringify({foco,jogo:JSON.parse(ctx(w,5))})));save()}
+  catch(e){falha=e.message}
+  busy.delete(w.id);if(document.getElementById('av')===bt){vida(w,falha);(document.getElementById('op0')||document.getElementById('av'))?.scrollIntoView({block:'center'})}})
 }
 function play(w,erro){
   document.body.dataset.obra=obra(w);
@@ -1040,8 +1081,15 @@ function praticar(w,p){
  }
 }
 const GRUPO={vida:'Corpo',defesa:'Corpo',energia:'Energia e controle',custo:'Energia e controle',ilusao:'Mente',aura:'Aura assassina'};
-function atributos(w,at,livres){const g={};at.forEach(([n,v],k)=>(g[GRUPO[papel(w,n)]||'Combate']??=[]).push([n,v,k]));
- return (livres>0?`<div class="at-pontos" role="status"><span>${livres}</span><div><b>${livres===1?'ponto disponível':'pontos disponíveis'}</b><br>Toque em +1 no atributo que quer melhorar.</div></div>`:'')+Object.entries(g).map(([nome,l])=>`<h2 class="at-grupo">${nome}</h2>${l.map(([n,v,k])=>{const t=w.treino?.[n]||0,mt=meta(v);return`<div class="at"><div class="at-topo"><b>${n}</b>${livres>0?`<button id="up${k}" class="at-mais">+1</button>`:''}<span class="at-v">${v}</span></div><div class="at-barra"><i style="width:${v>=30?100:Math.min(100,t/mt*100)}%"></i></div><p class="at-treino">${v>=30?'Nível máximo':`Treino ${t} de ${mt}`}</p><details><summary>Ver o que faz</summary><h3>Na história</h3><p>${funcao(n)}</p><h3>No jogo</h3><p>${efeito(w,n)}</p><h3>Conquistas</h3>${feitos(w,n).map((x,i)=>`<p class="at-feito${v>=MARCOS[i]?' ok':''}"><span>${v>=MARCOS[i]?'✅':'🔒'} ${MARCOS[i]}</span><span>${x}</span></p>`).join('')}</details></div>`}).join('')}`).join('')}
+function atributos(w,at,livres){
+ return at.map(([n,v],k)=>{const t=w.treino?.[n]||0,mt=meta(v);return`<div class="at"><div class="at-topo"><b>${n}</b><div class="at-c"><button data-k="${k}" data-d="-1" aria-label="Tirar ponto de ${n}" disabled>−</button><output id="v${k}">${v}</output><button data-k="${k}" data-d="1" aria-label="Somar ponto em ${n}"${livres>0?'':' disabled'}>+</button></div></div><div class="at-barra"><i style="width:${v>=30?100:Math.min(100,t/mt*100)}%"></i></div><p class="at-treino">${v>=30?'Nível máximo':`Treino ${t} de ${mt}`}</p><details><summary>Ver o que faz</summary><h3>Na história</h3><p>${funcao(n)}</p><h3>No jogo</h3><p>${efeito(w,n)}</p><h3>Conquistas</h3>${feitos(w,n).map((x,i)=>`<p class="at-feito${v>=MARCOS[i]?' ok':''}"><span>${v>=MARCOS[i]?'✅':'🔒'} ${MARCOS[i]}</span><span>${x}</span></p>`).join('')}</details></div>`}).join('')+`<div class="at-pontos" role="status"><span id="at-resta">${Math.max(0,livres)}</span><div><b>Pontos disponíveis</b></div></div><button class="p w" id="at-ok" disabled>Confirmar</button>`}
+// Os pontos ficam em rascunho até "Confirmar"; o − só desfaz o que ainda não foi confirmado.
+function ligarAtributos(w,at,livres){const novo=at.map(()=>0),id=x=>document.getElementById(x),usados=()=>novo.reduce((a,b)=>a+b,0);
+ const botoes=[...m.querySelectorAll('.at-c button')];
+ for(const b of botoes)b.onclick=()=>{const k=+b.dataset.k,d=+b.dataset.d;if(d>0?usados()>=livres:!novo[k])return;novo[k]+=d;
+  const o=id('v'+k);o.textContent=at[k][1]+novo[k];o.className=novo[k]?'novo':'';id('at-resta').textContent=livres-usados();id('at-ok').disabled=!usados();
+  for(const x of botoes)x.disabled=+x.dataset.d>0?usados()>=livres:!novo[x.dataset.k]};
+ id('at-ok').onclick=()=>{if(!usados())return;at.forEach(([n],k)=>w.pj.attr[n]+=novo[k]);w.gastos=(w.gastos||0)+usados();save();ficha(w)}}
 async function criarTracos(w,b){if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}busy.add(w.id);b.disabled=true;b.textContent='Criando...';
  try{const j=await gemini('Responda só JSON em português do Brasil: {"roupas":[6 roupas],"marcas":[6 marcas de aparência, a primeira Nenhuma],"tracos":[12 itens {"nome":"","raridade":0,"tipo":"","bom":"poucas palavras","ruim":"poucas palavras"}]}. Exatamente 2 traços para cada raridade de 0 (comum) a 5 (mítico). tipo é um de: vida, energia, dano, custo, experiencia, defesa. Tudo deve combinar com o mundo descrito. Não escreva números em bom e ruim.',JSON.stringify({nome:w.nome,genero:w.genero,ideia:w.desc}));
   if(!Array.isArray(j?.tracos)||!j.tracos.length)throw new Error('A IA não devolveu traços. Tente de novo.');
