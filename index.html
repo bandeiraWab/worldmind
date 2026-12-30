@@ -245,7 +245,7 @@ function nav(w,atual){
  const R=recursos(w),mini=(n,v,x,cor)=>`<div style="flex:1;min-width:0;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;line-height:1.3">${n}<br>${v}/${x}<div style="height:7px;background:#333;border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.min(100,v/x*100)}%;background:${cor}"></div></div></div>`;
  m.insertAdjacentHTML('afterbegin','<style>.vc{display:none}</style><div style="height:64px"></div>');
  m.insertAdjacentHTML('beforeend',`<div style="position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;background:#0b0914ee;border-bottom:1px solid #d4a94a;pointer-events:none">${mini('❤️ Vida',R.vida,maxV(w),'#d9534f')}${mini('🔷 '+esc(energia(w)),R.en,maxE(w),'#4aa3ff')}${mini('🍙 Fome',Math.round(fome(w)),100,'#e9a23b')}<b style="color:#ffd77a;font-size:14px;white-space:nowrap">💰 ${bolsa(w).ryo} ${moeda(w)}</b></div>`);
- const t=[['🗺','Mundo',mapa],['◈','História',vida],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
+ const t=[['🗺','Mundo',mapa],['◈','História',historia],['☻','Você',ficha],['☷','Pessoas',pessoas],['⚔','Arsenal',arsenal],['▦','Mais',mais]];
  m.insertAdjacentHTML('beforeend',`<nav>${t.map(([i,n],k)=>`<button id="n${k}" class="${k===atual+1?'p':''}">${i}<br>${n}</button>`).join('')}</nav>`);
  t.forEach((x,k)=>on('n'+k,()=>x[2](w)))
 }
@@ -304,7 +304,7 @@ function view(w){
  const nova=(w.miss||[]).some(q=>q.status==='oferta')?' (nova)':'';
  show(`<h1 class="c">${esc(w.nome)}</h1><p class="c">${esc(w.pj.nome)}</p>${(cronica(w),'')}<button class="w" id="cl">📅 Calendário</button><button class="w p" id="go">Continuar história</button>`);
  nav(w,-1);
- on('go',()=>vida(w));on('cl',()=>calendario(w))
+ on('go',()=>historia(w));on('cl',()=>calendario(w))
 }
 function ficha(w){
  recursos(w);
@@ -409,8 +409,8 @@ async function protecao(w,pedir){
 }
 function ajustes(w){
  const bt=(id,t,c='')=>`<button id="${id}" class="mi${c}">${t}</button>`,g=(t,x)=>`<h2 class="mh">${t}</h2>${x}`;
- show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p>${g('Salvamento',bt('sv','💾 Salvar jogo')+bt('ld','📂 Carregar jogo salvo')+bt('bkp','📋 Backup')+bt('prot','🛡️ Proteger meus dados'))}${g('Mundo',bt('cp','📖 Capítulos')+bt('ia','✨ Preencher abas com IA')+bt('ed','✏️ Editar mundo'))}${g('Preferências',bt('cfg','🔧 IA, som e sugestões'))}${g('Sair',bt('volta','↩️ Voltar')+bt('menu','🏠 Menu principal'))}${g('Zona de perigo',bt('del','🗑️ Apagar mundo',' perigo'))}`);
- nav(w,4);on('volta',()=>mais(w));on('bkp',backup);on('prot',()=>protecao(w));on('cp',()=>capitulos(w));
+ show(`<h1>${esc(w.nome)}</h1><p class="card">${esc(w.desc)||'Sem descrição.'}</p>${g('Salvamento',bt('sv','💾 Salvar jogo')+bt('ld','📂 Carregar jogo salvo')+bt('bkp','📋 Backup')+bt('prot','🛡️ Proteger meus dados'))}${g('Mundo',bt('cp','📖 Capítulos')+bt('ia','✨ Preencher abas com IA')+bt('ed','✏️ Editar mundo'))}${g('Estilo de jogo',bt('modo_t',(w.modo==='livre'?'':'✅ ')+'🗓️ Turnos de 6 meses')+bt('modo_l',(w.modo==='livre'?'✅ ':'')+'🎭 Livre, cena por cena'))}${g('Preferências',bt('cfg','🔧 IA, som e sugestões'))}${g('Sair',bt('volta','↩️ Voltar')+bt('menu','🏠 Menu principal'))}${g('Zona de perigo',bt('del','🗑️ Apagar mundo',' perigo'))}`);
+ nav(w,4);for(const [id,v] of [['modo_t','turnos'],['modo_l','livre']])on(id,()=>{w.modo=v;save();ajustes(w)});on('volta',()=>mais(w));on('bkp',backup);on('prot',()=>protecao(w));on('cp',()=>capitulos(w));
  on('sv',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}b.textContent=await gravarPonto(w)?'Jogo salvo ✓':'Sem espaço para salvar'});
  on('ld',async e=>{const b=e.target;if(busy.has(w.id)){b.textContent='Espere o narrador terminar';return}
   let g=null;try{g=await lerPonto(w.id);normalizarDados({worlds:[g]});delete g.salvoEm}catch(x){g=null}
@@ -952,7 +952,7 @@ function calendario(w){
   show(`<h1 class="c">Calendário</h1>${ehNaruto(w)?historico(w):''}<div class="card"><p><b>Data de hoje:</b> ${h?fmt(h)+', '+relogio(w):'ainda não definida'}</p>${campos('h',h)}<button id="salvar">Salvar data</button>${h?'<button id="p1">+1 dia</button><button id="p7">+1 semana</button><button id="pm">+1 mês</button>':''}</div>
   <div class="card"><p><b>Novo evento</b></p>${campos('e',h)}<label>Quem (pessoa, grupo ou vila)<input id="quem"></label><label>O que acontece<textarea id="oq" rows="3"></textarea></label><button id="add">Adicionar evento</button></div>
   ${grupos}<h2>Previsto pela história</h2>${(w.cal||[]).map(x=>`<div class="card"><b>${esc(x.evento)}</b><p class="s">${esc(x.quando)}</p></div>`).join('')||'<p class="s">Nada marcado ainda.</p>'}<h2>Notícias que você ouviu</h2>${(w.not||[]).slice().reverse().map(x=>`<p class="card">${esc(x)}</p>`).join('')||'<p class="s">Nenhuma.</p>'}<button id="back">Voltar</button>`);
-  nav(w,0);on('back',()=>play(w));
+  nav(w,0);on('back',()=>historia(w));
   const redesenhar=()=>{save();calendario(w)};
   if(ehNaruto(w))ERAS.forEach((x,i)=>on('era'+i,()=>{w.era=i;redesenhar()}));
   on('salvar',()=>{const d=pegar('h');if(!d)return alert('Preencha dia (1 a 31), mês (1 a 12) e ano.');w.hoje=d;redesenhar()});
@@ -1019,8 +1019,8 @@ function avancar(w,foco,r){
 function vida(w,erro){
  if(!w.log?.length)return play(w);
  const b=busy.has(w.id),preso=w.pend||w.opo;
- show(`<h1 class="c">Linha da vida</h1><p class="c">${esc(w.pj.nome)}, ${esc(String(w.pj.idade||12))} anos</p>${(w.vida||[]).map(x=>`<div class="card"><b>${x.idade} anos</b><p style="white-space:pre-wrap">${esc(x.txt)}</p><p class="s">${esc(x.ganho||'')}</p></div>`).join('')||'<p class="card">Sua linha do tempo começa no primeiro avanço.</p>'}${erro?`<p class="teste" role="alert">${esc(erro)}</p>`:''}${preso?'<p class="card">Termine a cena em andamento para avançar.</p>':w.evento?`<div class="card"><b>⚡ Acontece agora</b><p>${esc(w.evento.situacao)}</p></div>${w.evento.opcoes.map((o,i)=>`<button class="w" id="op${i}">${esc(o)}</button>`).join('')}<label for="minha">Ou escreva a sua ação</label><textarea id="minha" rows="2"></textarea><button class="w p" id="fazer">Fazer isso</button><button class="w" id="viver">⚔ Viver como cena livre</button>`:`<label for="foco">Foco dos próximos 6 meses</label><select id="foco">${[...Object.keys(w.pj.attr),'Missões'].map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="w p" id="av" ${b?'disabled':''}>${b?'O tempo está passando…':'⏩ Avançar 6 meses'}</button>`}<button class="w" id="livre">Cena livre</button>`);
- nav(w,0);on('livre',()=>play(w));
+ show(`<h1 class="c">Linha da vida</h1><p class="c">${esc(w.pj.nome)}, ${esc(String(w.pj.idade||12))} anos</p>${cartaoAgenda(w)}${(w.vida||[]).map(x=>`<div class="card"><b>${x.idade} anos</b><p style="white-space:pre-wrap">${esc(x.txt)}</p><p class="s">${esc(x.ganho||'')}</p></div>`).join('')||'<p class="card">Sua linha do tempo começa no primeiro avanço.</p>'}${erro?`<p class="teste" role="alert">${esc(erro)}</p>`:''}${preso?'<p class="card">Termine a cena em andamento para avançar.</p>':w.evento?`<div class="card"><b>⚡ Acontece agora</b><p>${esc(w.evento.situacao)}</p></div>${w.evento.opcoes.map((o,i)=>`<button class="w" id="op${i}">${esc(o)}</button>`).join('')}<label for="minha">Ou escreva a sua ação</label><textarea id="minha" rows="2"></textarea><button class="w p" id="fazer">Fazer isso</button><button class="w" id="viver">⚔ Viver como cena livre</button>`:`<label for="foco">Foco dos próximos 6 meses</label><select id="foco">${[...Object.keys(w.pj.attr),'Missões'].map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="w p" id="av" ${b?'disabled':''}>${b?'O tempo está passando…':'⏩ Avançar 6 meses'}</button>`}<button class="w" id="livre">Cena livre</button>`);
+ nav(w,0);on('livre',()=>play(w));on('cl',()=>calendario(w));
  if(!preso&&w.evento){w.evento.opcoes.forEach((o,i)=>on('op'+i,e=>decidir(w,o,e.currentTarget)));on('fazer',e=>{const a=document.getElementById('minha').value.trim();if(a)decidir(w,a,e.currentTarget)});on('viver',()=>viver(w))}
  if(!preso&&!w.evento)on('av',async()=>{if(busy.has(w.id))return;const foco=document.getElementById('foco').value,bt=document.getElementById('av');busy.add(w.id);bt.disabled=true;bt.textContent='O tempo está passando…';let falha='';
   try{avancar(w,foco,await gemini(REGRA+'Avance 6 meses na vida do protagonista, com o foco informado. Conte em 1 a 2 parágrafos o que aconteceu com ele, com a vila e com as pessoas próximas, respeitando a época, a linha_da_vida e os fatos. O mundo age sozinho: rivais, mestres e amigos tomam decisões, e escolhas antigas voltam. Não mate o protagonista nem decida por ele nada irreversível. Responda em JSON: {"texto":string,"resumo":frase curta,"marcos":[até 3 fatos que nunca podem ser esquecidos, ou vazio],"evento":{"situacao":uma situação nova que exige uma decisão agora,"opcoes":[3 ações curtas e diferentes]},"pessoas":[{"nome":nome exato de quem já está nas fichas,"lembranca":string}]}',JSON.stringify({foco,jogo:JSON.parse(ctx(w,5))})));save()}
@@ -1039,10 +1039,17 @@ function ligarDia(w,run){const el=document.getElementById('escolha');if(!el)retu
   el.querySelectorAll('[data-i]').forEach(o=>o.onclick=()=>{if(busy.has(w.id)||!resta(w,tipo))return;if(tipo==='social')acoes(w).social++;w.pend={acao:lista[o.dataset.i][1]};save();run()})};
  on('atreino',()=>abrir('treino','O que você quer treinar?',Object.keys(w.pj.attr).map(n=>[n,`Treino meu atributo ${n}.`])));
  on('asocial',()=>abrir('social','Com quem você quer passar um tempo?',[...(w.pessoas||[]).filter(p=>p.categoria!=='Inimigos').map(p=>[p.nome,`Passo um tempo conversando com ${p.nome}.`]),['Conhecer alguém novo','Saio para conhecer e conversar com alguém.']]))}
+// Estilo de jogo (por mundo): turnos de 6 meses (padrão) ou livre.
+const historia=w=>w.modo==='livre'?play(w):vida(w);
+const diasEntre=(a,b)=>{const t=x=>{const d=new Date(Date.UTC(2000,0,1));d.setUTCFullYear(x.a,x.m-1,x.d);return d};return Math.round((t(b)-t(a))/864e5)};
+const distancia=n=>n===0?'🔴 é hoje':`${n<=7?'🔴':n<=30?'🟡':'🟢'} ${n===1?'falta 1 dia':`faltam ${n} dias`}`;
+function cartaoAgenda(w){const h=w.hoje,l=h?(w.ev||[]).filter(e=>ordem(e)>=ordem(h)).sort((a,b)=>ordem(a)-ordem(b)).slice(0,4):[];
+ const linha=e=>`<p><b>${distancia(diasEntre(h,e))}</b> · ${fmt(e)}<br>${e.quem?esc(e.quem)+': ':''}${esc(e.texto)}</p>`;
+ return`<details class="card"><summary><b>📅 ${h?fmt(h):'Data não definida'}</b> · ${l.length?'próximo evento: '+distancia(diasEntre(h,l[0])):'nenhum evento com data'}</summary>${l.map(linha).join('')}${(w.cal||[]).length?`<p class="s"><b>Previsto pela história</b></p>${w.cal.slice(-3).map(x=>`<p class="s">${esc(x.evento)} (${esc(x.quando)})</p>`).join('')}`:''}<button id="cl" class="mi">Abrir calendário</button></details>`}
 function play(w,erro){
   document.body.dataset.obra=obra(w);
  const p=w.pend,b=busy.has(w.id),jogo=!b&&p?.jogo&&!p.teste;
- show(`<h1>${esc(w.nome)}</h1>${(cronica(w),hud(w))}<button id="cl">📅 Calendário</button>${(w.log||[]).map((x,i)=>`${x.a?`<div class="msg eu"><small>Você</small><p>${esc(x.a)}</p><button class="ouvir" data-i="${i}" data-k="a">🔊 Ouvir</button></div>`:''}${x.t&&x.t!=='Sem teste.'?`<p class="teste">${esc(x.t)}</p>`:''}<div class="msg ia"><small>Narrador</small><p class="nar">${esc(x.n)}</p><button class="ouvir" data-i="${i}" data-k="n">🔊 Ouvir</button></div>`).join('')}${p?`<div class="msg eu"><small>Você (aguardando)</small><p>${esc(p.acao)||(p.continua?'Continuar a história':'Começar a história')}</p></div>`:''}${erro?`<p class="teste" role="alert"><b>${esc(erro)}</b></p>`:''}${b?'<p>O narrador está escrevendo…</p>':jogo?'':p?'<button class="p" id="re">Tentar de novo</button>':w.log?.length?botoesDia(w)+'<label for="act">O que você faz?</label><textarea id="act" rows="3"></textarea><button class="p" id="send">Agir</button><button id="cont">▶ Continuar a história</button>':'<button class="p" id="start">Começar aventura</button>'}<button id="back">Voltar</button>`);
+ show(`<h1>${esc(w.nome)}</h1>${(cronica(w),hud(w))}${(w.log||[]).map((x,i)=>`${x.a?`<div class="msg eu"><small>Você</small><p>${esc(x.a)}</p><button class="ouvir" data-i="${i}" data-k="a">🔊 Ouvir</button></div>`:''}${x.t&&x.t!=='Sem teste.'?`<p class="teste">${esc(x.t)}</p>`:''}<div class="msg ia"><small>Narrador</small><p class="nar">${esc(x.n)}</p><button class="ouvir" data-i="${i}" data-k="n">🔊 Ouvir</button></div>`).join('')}${p?`<div class="msg eu"><small>Você (aguardando)</small><p>${esc(p.acao)||(p.continua?'Continuar a história':'Começar a história')}</p></div>`:''}${erro?`<p class="teste" role="alert"><b>${esc(erro)}</b></p>`:''}${cartaoAgenda(w)}${b?'<p>O narrador está escrevendo…</p>':jogo?'':p?'<button class="p" id="re">Tentar de novo</button>':w.log?.length?botoesDia(w)+'<label for="act">O que você faz?</label><textarea id="act" rows="3"></textarea><button class="p" id="send">Agir</button><button id="cont">▶ Continuar a história</button>':'<button class="p" id="start">Começar aventura</button>'}<button id="back">Voltar</button>`);
  nav(w,0);
  const parar=jogo&&minijogo(w,()=>run());
  m.querySelectorAll('.ouvir').forEach(o=>o.onclick=()=>falar(w.log[o.dataset.i][o.dataset.k],o));
