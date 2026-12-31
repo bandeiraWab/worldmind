@@ -1250,6 +1250,13 @@ async function procurarAtualizacao(){
  try{const t=await(await fetch(location.href,{cache:'no-cache'})).text(),m=t.match(/const VERSAO='([^']+)'/);
   if(m&&m[1]!==VERSAO)avisarCelular('🔄 WorldMind atualizado','Toque para abrir a versão nova.');
   if(m&&m[1]!==VERSAO)janela('🔄 Há uma nova versão','<p>Reinicie o jogo para usar a atualização. Seus mundos salvos continuam.</p>','Reiniciar o jogo',()=>location.reload())}catch(e){}}
+// Rascunho: guarda o que está sendo digitado, para não sumir se a aba recarregar ou a tela for redesenhada.
+const chaveRascunho=el=>{if(el.id==='act'&&tela)return'worldmind.rascunho.'+tela;
+ if(el.id&&el.tagName!=='SELECT'&&el.closest('#f')&&m.querySelector('h1')?.textContent==='Novo mundo')return'worldmind.rascunho.novo.'+el.id;return null};
+document.addEventListener('input',e=>{const k=chaveRascunho(e.target);if(!k)return;try{e.target.value?localStorage.setItem(k,e.target.value):localStorage.removeItem(k)}catch(x){}});
+new MutationObserver(()=>{for(const el of m.querySelectorAll('#act,#f input,#f textarea')){if(el.dataset.rascunho)continue;el.dataset.rascunho='1';const k=chaveRascunho(el),v=k&&local(k);if(v&&!el.value)el.value=v}}).observe(m,{childList:true,subtree:true});
+document.addEventListener('click',e=>{if(e.target.id==='send'&&document.getElementById('act')?.value.trim())try{localStorage.removeItem('worldmind.rascunho.'+tela)}catch(x){}},true);
+document.addEventListener('submit',e=>{if(e.target.id!=='f'||m.querySelector('h1')?.textContent!=='Novo mundo')return;const f=e.target;if(![...f.querySelectorAll('[required]')].every(x=>x.value.trim()))return;try{Object.keys(localStorage).filter(k=>k.startsWith('worldmind.rascunho.novo.')).forEach(k=>localStorage.removeItem(k))}catch(x){}},true);
 (async()=>{
 await iniciar();
 if(temDadosSalvos&&!locked){
