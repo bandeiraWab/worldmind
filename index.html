@@ -367,11 +367,137 @@ function comida(w,aviso=''){
  COMIDAS(w).forEach(([n,p,s],k)=>on('co'+k,()=>{if(w.opo)return comida(w,'Não dá para comer durante um confronto.');if(fome(w)>=100)return comida(w,'Você já está satisfeito.');if(w.ryo<p)return comida(w,'Dinheiro insuficiente. Faça um bico ou uma missão.');w.ryo-=p;w.fome=Math.min(100,fome(w)+s);save();comida(w,`Você comeu: ${n}.`)}));
  on('bico',()=>{if(w.opo)return comida(w,'Termine o confronto primeiro.');w.hoje??={d:1,m:1,a:1};if(bicosHoje(w)>=BICOS)return comida(w,'Sem mais bicos hoje. Volte amanhã ou faça uma missão.');w.bico={dia:fmt(w.hoje),n:bicosHoje(w)+1};w.ryo+=PAGA;const txt=passarTempo(w,{min:180});save();comida(w,`Você ganhou ${PAGA} ${esc(moeda(w))}.${txt}`)})
 }
+// Cronologia de Naruto (cânone do mangá, em resumo próprio). Sem datas exatas.
+const CR_P=['Antes do Clássico','Infância e Time 7','Naruto Clássico','Intervalo de treino','Início de Shippuden','Akatsuki','Ataque de Pain','Cúpula dos Kages','Preparação da guerra','Quarta Guerra','Kaguya','Batalha final','Reconstrução','Casamento'];
+// período|acontecimento|local|personagens|vilas|tipos (B batalha, M morte, P política, G guerra)|o que houve e por quê|consequências
+const CR=`0|Hagoromo e a origem do chakra|Mundo antigo|Kaguya, Hagoromo, Hamura||B|Kaguya obtém o chakra do fruto divino; os filhos a enfrentam e selam o Dez-Caudas.|Hagoromo divide o monstro em nove Bestas com Cauda e espalha o ensino do chakra.|O poder do fruto e o domínio de Kaguya.|Kaguya é selada.|Fim do domínio dela.
+0|Indra e Ashura|Mundo antigo|Hagoromo, Indra, Ashura||BP|Hagoromo escolhe Ashura como sucessor, e Indra se revolta.|A rivalidade reencarna em gerações seguintes, chegando a Naruto e Sasuke.|Disputa pela sucessão.|—|Surgem as linhagens que darão origem a Uchiha e Senju.
+0|Era dos clãs e fundação de Konoha|País do Fogo|Hashirama, Madara, Tobirama|Konoha|PB|Após gerações de guerra entre clãs, Senju e Uchiha fazem a paz.|Nasce o sistema de vilas ocultas; Hashirama vira o Primeiro Hokage.|Desejo de acabar com a guerra que matava crianças.|Muitas mortes nos conflitos entre clãs.|Fim da guerra Senju-Uchiha.
+0|Ruptura de Madara|Vale do Fim|Hashirama, Madara|Konoha|B|Madara rejeita os rumos da vila e ataca com Kurama.|Hashirama vence; Madara sobrevive em segredo e planeja o Olho da Lua.|Desconfiança sobre o futuro dos Uchiha.|Madara é dado como morto.|Konoha consolida o cargo de Hokage.
+0|Primeira Grande Guerra|Várias nações|Tobirama, Hiruzen, Danzo|Cinco grandes|GP|Disputa de poder entre as novas vilas.|Tobirama morre em missão e Hiruzen se torna o Terceiro Hokage.|Equilíbrio frágil entre as vilas.|Tobirama morre.|Troca de Hokage.
+0|Segunda Grande Guerra|Amegakure e outras|Jiraiya, Tsunade, Orochimaru, Hanzo, Nagato|Konoha, Ame, Suna|GB|Novo conflito por recursos e território.|Surgem os três Sannin; Jiraiya treina os órfãos de Ame.|Recursos e território.|Muitas baixas e órfãos.|Hanzo se firma em Ame.
+0|Terceira Grande Guerra|Várias frentes|Minato, Kakashi, Obito, Rin, Madara|Konoha, Iwa, Kiri|GBM|Escassez e disputas entre as nações.|Obito é dado como morto e salvo por Madara; Rin morre; Minato vira Quarto Hokage.|Escassez entre as nações.|Rin morre; Obito é dado como morto.|Minato se torna Hokage.
+1|Ataque da Kurama|Konoha|Obito, Minato, Kushina, Naruto|Konoha|BMP|Obito mascarado liberta a Kurama no nascimento de Naruto.|Minato e Kushina morrem ao selar a fera; Hiruzen reassume.|Plano de Obito.|Minato e Kushina morrem; muitas vítimas.|Hiruzen retorna ao cargo; cresce a suspeita sobre os Uchiha.
+1|Massacre do clã Uchiha|Konoha|Itachi, Sasuke, Obito, Danzo, Hiruzen|Konoha|MP|Para evitar um golpe e uma guerra civil, Itachi recebe a ordem de eliminar o clã.|Sasuke sobrevive e jura vingança; Itachi entra na Akatsuki.|Risco de golpe de Estado.|Quase todo o clã morre.|A verdade é escondida.
+2|Graduação na Academia|Konoha|Naruto, Iruka, Mizuki|Konoha|B|Naruto é enganado por Mizuki, pega o pergaminho proibido e aprende os clones das sombras.|Iruka o reconhece e o aprova.|Naruto havia falhado no exame.|Iruka ferido.|—
+2|Formação do Time 7 e teste dos guizos|Konoha|Naruto, Sasuke, Sakura, Kakashi|Konoha||Kakashi testa se os três sabem cooperar.|O time é aprovado.|Divisão dos novos genins.|—|—
+2|Primeiras missões|Konoha|Naruto, Sasuke, Sakura, Kakashi|Konoha||Tarefas simples para a vila.|Naruto pede algo maior.|Início da carreira do time.|—|—
+2|Proteção de Tazuna|Estrada para o País das Ondas|Naruto, Sasuke, Sakura, Kakashi, Tazuna|Konoha, Kiri|B|O time escolta o construtor e sofre a primeira emboscada.|A missão se revela mais perigosa que o informado.|Gato quer impedir a ponte.|Naruto ferido na mão.|—
+2|Primeiro confronto com Zabuza|País das Ondas|Kakashi, Zabuza, Haku, Naruto, Sasuke|Konoha, Kiri|B|Zabuza prende Kakashi, e os genins ajudam a libertá-lo.|Haku retira Zabuza fingindo matá-lo.|Contrato de Gato.|Kakashi exausto.|—
+2|Batalha na ponte|País das Ondas|Naruto, Sasuke, Sakura, Kakashi, Zabuza, Haku|Konoha, Kiri|BM|O time enfrenta Zabuza e Haku.|A ponte é concluída e a região se liberta de Gato.|Retorno de Zabuza.|Haku e Zabuza morrem; Sasuke gravemente ferido.|Fim do domínio econômico de Gato.
+2|Inscrição e primeira etapa do Exame Chunin|Konoha|Naruto, Sasuke, Sakura, Rock Lee, Gaara, Neji|Konoha, Suna, Oto||Prova escrita que mede a coleta de informações.|O time avança.|Disputa por promoção.|—|—
+2|Floresta da Morte e Marca da Maldição|Floresta da Morte|Naruto, Sasuke, Sakura, Orochimaru|Konoha, Oto|B|Orochimaru ataca o time em busca do corpo de Sasuke.|Sasuke recebe a marca.|Interesse pelo Sharingan.|Sasuke marcado; Naruto tem o chakra bloqueado.|—
+2|Preliminares: Lee contra Gaara|Torre da floresta|Rock Lee, Gaara, Guy|Konoha, Suna|B|Lee abre portões para romper a defesa de areia.|Gaara vence e Guy interrompe o golpe final.|Excesso de aprovados.|Lee gravemente ferido.|—
+2|Treino com Jiraiya|Konoha|Naruto, Jiraiya|Konoha||Naruto aprende a usar o chakra da Kurama para invocar sapos.|Invoca Gamabunta.|Mês de preparo para as finais.|—|—
+2|Lutas finais|Estádio de Konoha|Naruto, Neji, Shikamaru, Sasuke, Gaara|Konoha, Suna|B|Naruto vence Neji, e Sasuke chega para enfrentar Gaara.|A luta é interrompida pela invasão.|Última fase do exame.|Gaara ferido.|Shikamaru é depois promovido.
+2|Invasão de Suna e Som|Konoha|Orochimaru, Gaara, Kakashi, Guy|Konoha, Suna, Oto|BPG|Os exércitos atacam durante o exame.|Konoha resiste.|Plano de Orochimaru usando Suna.|Baixas nos dois lados.|Aliança entre Suna e Konoha rompida e depois refeita.
+2|Hiruzen contra Orochimaru|Telhado do estádio|Hiruzen, Orochimaru|Konoha, Oto|BM|O Terceiro sela os braços do ex-aluno.|Orochimaru recua.|Vingança contra a vila.|Hiruzen morre.|Vaga de Hokage.
+2|Naruto contra Gaara|Floresta de Konoha|Naruto, Gaara, Sasuke, Sakura|Konoha, Suna|B|Gaara libera a Shukaku, e Naruto luta para salvar os amigos.|Gaara começa a mudar.|Fuga de Suna.|Sasuke, Naruto e Gaara feridos.|—
+2|Retorno de Itachi e Kisame|Konoha e estrada|Itachi, Kisame, Kakashi, Sasuke, Naruto, Jiraiya|Konoha|B|A Akatsuki procura Naruto.|Jiraiya afasta os invasores.|Caça às bijuus.|Kakashi e Sasuke hospitalizados.|Akatsuki vira ameaça conhecida.
+2|Treino do Rasengan|Viagem em busca de Tsunade|Naruto, Jiraiya|Konoha||Naruto treina a técnica em etapas.|Domina o Rasengan com ajuda de um clone.|Busca por uma nova líder.|—|—
+2|Confronto dos Sannin e nova Hokage|País do Fogo|Tsunade, Jiraiya, Orochimaru, Naruto, Kabuto|Konoha, Oto|BP|Tsunade recusa curar Orochimaru e o enfrenta.|Orochimaru foge.|Proposta de trazer mortos queridos em troca de cura.|Tsunade, Naruto e Kabuto feridos.|Tsunade vira Quinta Hokage.
+2|Quarteto do Som e saída de Sasuke|Konoha|Sasuke, Sakura, Naruto|Konoha, Oto|P|Sasuke aceita o convite e ignora o apelo de Sakura.|Abandona a vila.|Busca de poder contra Itachi.|—|Sasuke passa a ser desertor.
+2|Missão de resgate de Sasuke|País do Fogo|Shikamaru, Naruto, Neji, Choji, Kiba, Rock Lee, Gaara|Konoha, Suna, Oto|B|Os genins enfrentam o Quarteto com reforço de Suna.|O Quarteto é vencido, mas Sasuke segue.|Ordem de Tsunade.|Neji e Choji em estado grave; Kiba ferido.|Suna atua como aliada.
+2|Vale do Fim: Naruto contra Sasuke|Vale do Fim|Naruto, Sasuke, Kakashi|Konoha|B|Os amigos lutam até o limite.|Sasuke vence e vai para Orochimaru; Naruto parte depois com Jiraiya.|Tentativa de trazer Sasuke de volta.|Naruto e Sasuke feridos.|—
+3|Anos de treinamento|Vários|Naruto, Jiraiya, Sasuke, Orochimaru, Sakura, Tsunade|Konoha, Oto||Cerca de dois anos e meio de preparo.|Naruto volta mais forte; Sakura domina o ninjutsu médico.|Preparar-se contra a Akatsuki e recuperar Sasuke.|—|Gaara se torna Kazekage nesse período.
+4|Retorno de Naruto e captura de Gaara|Konoha e Suna|Naruto, Gaara, Deidara, Sasori, Sakura, Kakashi|Konoha, Suna|B|Naruto volta do treino enquanto Deidara ataca Suna.|Gaara, já Kazekage, é levado.|A Akatsuki quer a Shukaku.|Gaara capturado; Kankuro envenenado.|Suna pede ajuda a Konoha.
+4|Resgate do Kazekage: Sasori e Deidara|Esconderijo da Akatsuki|Naruto, Sakura, Chiyo, Sasori, Deidara, Kakashi, Guy, Gaara|Konoha, Suna|B|Sakura e Chiyo enfrentam Sasori; Naruto e Kakashi perseguem Deidara.|Sasori cai e Deidara escapa.|Missão de resgate.|Sasori morre; Deidara perde os braços.|—
+4|Sacrifício de Chiyo|País do Vento|Chiyo, Gaara, Naruto|Suna, Konoha|M|Chiyo usa um jutsu que troca sua vida pela de Gaara.|Gaara revive sem a Shukaku.|A extração da fera o havia matado.|Chiyo morre.|Laços entre Suna e Konoha se fortalecem.
+4|Nova formação do Time 7|Konoha|Naruto, Sakura, Sai, Yamato|Konoha|P|Sai e Yamato entram no lugar dos ausentes.|O time parte para a Ponte Tenchi.|Pista sobre um espião de Sasori.|Kakashi afastado por esgotamento.|Danzo infiltra Sai.
+4|Ponte Tenchi e quatro caudas|Ponte Tenchi|Naruto, Sakura, Yamato, Sai, Orochimaru, Kabuto|Konoha, Oto|B|Provocado, Naruto libera a Kurama.|Yamato contém a transformação.|Encontro com o espião, que era Kabuto.|Sakura ferida.|—
+4|Reencontro com Sasuke|Esconderijo de Orochimaru|Naruto, Sasuke, Sakura, Sai, Yamato, Orochimaru|Konoha, Oto|B|O time encontra Sasuke, agora muito mais forte.|Sasuke se retira.|Busca pelo amigo.|—|Sai passa a se ver parte do time.
+5|Morte de Asuma|País do Fogo|Asuma, Shikamaru, Hidan, Kakuzu|Konoha|BM|A dupla imortal embosca o time de Asuma.|Os Akatsuki recuam.|Caça a recompensas e bijuus.|Asuma morre.|—
+5|Vingança de Shikamaru e Rasenshuriken|Floresta Nara|Shikamaru, Naruto, Kakashi, Hidan, Kakuzu, Yamato|Konoha|BM|Shikamaru isola Hidan, e Naruto estreia o Rasenshuriken.|A dupla é derrotada.|Morte de Asuma.|Kakuzu morre; Hidan é enterrado vivo; braço de Naruto lesionado.|—
+5|Sasuke abandona Orochimaru e forma o Hebi|Esconderijos do Som|Sasuke, Orochimaru, Suigetsu, Karin, Jugo|Oto|BP|Sasuke derrota o mestre e reúne aliados.|Parte atrás de Itachi.|Orochimaru queria seu corpo.|Orochimaru é absorvido.|O poder no Som desmorona.
+5|Jiraiya contra Pain|Amegakure|Jiraiya, Nagato, Konan|Ame, Konoha|BM|Jiraiya se infiltra para descobrir o líder.|Deixa um código antes de morrer.|Investigação da Akatsuki.|Jiraiya morre.|Konoha perde um dos Sannin.
+5|Sasuke contra Itachi|Esconderijo Uchiha|Sasuke, Itachi|Konoha|BM|Os irmãos travam a luta esperada.|Itachi cai, e Orochimaru é selado.|Vingança pelo massacre.|Itachi morre; Sasuke ferido.|—
+5|Verdade sobre o massacre|Esconderijo de Obito|Sasuke, Obito|Konoha|P|Obito conta que Itachi agiu sob ordens da cúpula.|Sasuke decide destruir Konoha.|Morte de Itachi.|—|O Hebi vira Taka e se alia à Akatsuki.
+6|Treino no Monte Myoboku|Monte Myoboku|Naruto, Shikamaru|Konoha||Naruto decifra o destino do mestre e aprende a reunir energia natural.|Domina o Modo Sábio.|Morte de Jiraiya.|—|—
+6|Invasão e destruição: ataque de Pain|Konoha|Nagato, Konan, Kakashi, Tsunade|Konoha, Ame|BMP|Os Caminhos de Pain invadem atrás de Naruto.|A vila é arrasada.|Captura da Kurama.|Kakashi e muitos outros morrem; Tsunade fica em coma.|Danzo avança sobre a liderança.
+6|Hinata, Kurama e Minato|Ruínas de Konoha|Naruto, Hinata, Minato, Nagato|Konoha|B|Hinata tenta salvar Naruto, que perde o controle.|Minato restaura o selo e revela ser seu pai.|Naruto imobilizado.|Hinata gravemente ferida.|—
+6|Naruto e Nagato|Konoha e arredores|Naruto, Nagato, Konan|Konoha, Ame|BMP|Depois da batalha final, Naruto escolhe dialogar.|Nagato revive os mortos e Naruto é saudado como herói.|Busca de um fim ao ciclo de ódio.|Nagato morre; as vítimas da invasão voltam.|Konan deixa a Akatsuki; começa a reconstrução.
+7|Cúpula dos Cinco Kages|País do Ferro|Gaara, Ay, Mei, Onoki, Danzo, Obito|Cinco grandes|P|Os líderes discutem a Akatsuki; Obito revela o Olho da Lua.|A guerra é declarada.|Captura das bijuus.|—|As vilas decidem formar uma aliança.
+7|Sasuke invade a Cúpula|País do Ferro|Sasuke, Suigetsu, Karin, Jugo, Gaara, Ay|Cinco grandes|B|O Taka ataca em busca de Danzo.|Obito retira Sasuke.|Vingança.|Ay perde um braço.|—
+7|Morte de Danzo|Ponte dos Samurais|Danzo, Sasuke, Karin|Konoha|BMP|Sasuke enfrenta o mandante do massacre.|Danzo morre.|Vingança.|Danzo morre; Karin gravemente ferida.|Tsunade volta ao posto.
+7|Naruto, Sakura e Sasuke na ponte|País do Ferro|Naruto, Sakura, Sasuke, Kakashi|Konoha|B|Sakura tenta deter Sasuke, e Naruto intervém.|Naruto promete enfrentar o ódio do amigo.|Queda de Sasuke no ódio.|Sakura envenenada.|—
+8|Formação da Aliança Shinobi|Vilas aliadas|Gaara, Ay, Mei, Onoki, Tsunade, Shikamaru|Cinco grandes|P|As tropas são organizadas em divisões; Gaara comanda a força unida.|Primeiro exército conjunto.|Declaração de Obito.|—|Rivais passam a lutar juntos.
+8|Aliança: treino de Naruto e Kushina|Ilha Tartaruga|Naruto, Bee, Yamato, Kushina|Konoha, Kumo|B|Naruto é protegido na ilha e enfrenta o ódio da Kurama.|Domina o chakra e conhece a história do nascimento.|Esconder os Jinchurikis.|Yamato é capturado depois.|—
+9|Início da guerra|Várias frentes|Gaara, Kabuto, Obito, Kakashi|Cinco grandes|GB|As divisões enfrentam Zetsus e reanimados.|Várias frentes se abrem.|Exército de Obito e Kabuto.|Muitas baixas.|—
+9|Gaara contra o pai e outros reanimados|Deserto|Gaara, Onoki|Suna, Iwa|B|Gaara enfrenta antigos Kages, incluindo o Quarto Kazekage.|Pai e filho se entendem e o reanimado é selado.|Edo Tensei.|—|—
+9|Sete Espadachins da Névoa|Campo de batalha|Kakashi, Zabuza, Haku|Kiri, Konoha|B|Antigos espadachins voltam a lutar.|São contidos e selados.|Edo Tensei.|Baixas na Aliança.|—
+9|Naruto e Bee entram na guerra|Campo de batalha|Naruto, Bee, Itachi, Nagato|Konoha, Kumo|B|A caminho da frente, encontram Itachi e Nagato.|Itachi se liberta e ajuda a selar Nagato.|Naruto rompe o isolamento.|—|Os Kages apoiam a presença dele.
+9|Madara contra os Kages|Campo de batalha|Madara, Tsunade, Gaara, Ay, Mei, Onoki|Cinco grandes|BG|Madara reanimado enfrenta os cinco líderes.|Os Kages caem.|Arma secreta de Kabuto.|Cinco Kages gravemente feridos.|—
+9|Itachi e o fim do Edo Tensei|Caverna de Kabuto|Itachi, Sasuke, Kabuto|Konoha|B|Os irmãos prendem Kabuto em um genjutsu.|Os reanimados somem, exceto Madara.|Deter o exército imortal.|Kabuto neutralizado.|—
+9|Obito revelado|Campo de batalha|Obito, Kakashi, Naruto, Guy|Konoha|B|A máscara quebra, e vem à tona a história de Obito, Kakashi e Rin.|Kakashi enfrenta o antigo amigo.|Morte de Rin no passado.|—|—
+9|Dez-Caudas e morte de Neji|Campo de batalha|Neji, Naruto, Hinata, Obito, Madara|Cinco grandes|BMG|O monstro ataca a Aliança.|Naruto divide o chakra da Kurama com os aliados.|Ressurreição do Dez-Caudas.|Neji morre.|—
+9|Retorno dos Hokages e do Time 7|Konoha e campo de batalha|Sasuke, Orochimaru, Hashirama, Tobirama, Hiruzen, Minato, Sakura|Konoha|BP|Sasuke ouve os Hokages e decide proteger a vila.|Todos seguem para a guerra.|Busca pelo sentido da vila.|—|—
+9|Obito Jinchuriki|Campo de batalha|Obito, Naruto, Sasuke, Minato|Cinco grandes|BG|Obito absorve o Dez-Caudas.|Naruto o alcança e ele muda de lado.|Plano do Olho da Lua.|Obito enfraquecido.|—
+9|Madara revivido e Jinchuriki|Campo de batalha|Madara, Obito, Hashirama, Naruto, Sasuke|Cinco grandes|BG|Madara recupera o corpo, captura as bijuus e vira Jinchuriki do Dez-Caudas.|Domina o campo.|Manipulação de Zetsu Negro.|Naruto e Sasuke quase morrem.|—
+9|Guy e os Oito Portões|Campo de batalha|Guy, Madara, Rock Lee, Naruto|Konoha|BG|Guy arrisca a vida contra Madara.|Naruto o salva.|Ganhar tempo para a Aliança.|Guy perde o uso normal de uma perna.|—
+9|Poder dos Seis Caminhos|Selo interior e campo de batalha|Naruto, Sasuke, Hagoromo|Konoha|B|Hagoromo entrega poderes aos dois herdeiros.|Sasuke desperta o Rinnegan.|Naruto e Sasuke à beira da morte.|—|—
+9|Tsukuyomi Infinito|Mundo ninja|Madara, Naruto, Sasuke, Sakura, Kakashi|Cinco grandes|BG|Madara completa o Rinnegan e aprisiona o mundo em ilusão.|Só o Time 7 escapa.|Olho da Lua.|Quase toda a população presa.|—
+10|Traição de Zetsu e Kaguya|Campo de batalha|Kaguya, Madara, Naruto, Sasuke|Cinco grandes|B|Zetsu Negro usa Madara para trazer Kaguya.|Kaguya retorna.|Plano de milênios.|Madara morre em seguida.|—
+10|Batalha dimensional e selamento|Outras dimensões|Kaguya, Naruto, Sasuke, Sakura, Kakashi, Obito, Hagoromo|Konoha|BM|O Time 7 luta em várias dimensões.|Kaguya é selada.|Deter Kaguya.|Obito morre.|—
+11|Naruto contra Sasuke|Vale do Fim|Naruto, Sasuke|Konoha|B|Sasuke quer uma revolução governando sozinho.|Os dois se reconciliam.|Visões opostas de paz.|Cada um perde um braço.|—
+11|Fim do Tsukuyomi Infinito|Vale do Fim|Naruto, Sasuke, Sakura, Kakashi|Cinco grandes|P|Os dois desfazem juntos a ilusão.|A população desperta.|Reconciliação.|—|A guerra se encerra de vez.
+12|Reconstrução e paz|Mundo ninja|Kakashi, Gaara, Naruto|Cinco grandes|P|As vilas se recuperam.|Cooperação entre as nações.|Fim da guerra.|—|Kakashi vira Sexto Hokage.
+12|Jornada de redenção de Sasuke|Fora de Konoha|Sasuke, Sakura, Naruto, Kakashi|Konoha|P|Sasuke parte para rever o mundo.|Deixa a vila sem ser como fugitivo.|Reparar seus atos.|—|É perdoado.
+12|The Last (filme)|Konoha e Lua|Naruto, Hinata, Hanabi, Toneri|Konoha|B|Toneri sequestra Hanabi e ameaça a Terra.|Naruto e Hinata ficam juntos.|Plano de Toneri.|—|—
+13|Casamento (anime e novel)|Konoha|Naruto, Hinata, Iruka|Konoha||Amigos celebram a união.|Fim do recorte desta cronologia.|Relacionamento nascido em The Last.|—|—`.split('\n').map(l=>l.split('|'));
+const CR_EXTRA={
+Guerras:`Primeira Guerra|Motivo: equilíbrio instável entre as vilas. Líderes: os Kages da época. Destaque: sacrifício de Tobirama. Resultado: trégua frágil.
+Segunda Guerra|Motivo: recursos e território. Destaque: Sannin contra Hanzo. Resultado: novas rivalidades e muitos órfãos.
+Terceira Guerra|Motivo: escassez e disputa de poder. Destaques: Ponte Kannabi e Minato contra Iwa. Resultado: Konoha vence a um alto custo.
+Quarta Guerra|Aliança das cinco vilas contra Obito, Madara, Kabuto e Zetsu. Líderes: os cinco Kages; Gaara no campo. Resultado: vitória da Aliança e cooperação entre as vilas.`,
+Vilas:`Konoha|Hokages: Hashirama, Tobirama, Hiruzen, Minato, Hiruzen de novo, Tsunade, Kakashi. Invadida, destruída por Pain e reconstruída.
+Suna|Gaara assume como Kazekage; alia-se a Konoha após a invasão.
+Kiri|Yagura foi manipulado por Obito; Mei Terumi o sucede.
+Kumo|Liderada pelo Quarto Raikage, Ay.
+Iwa|Liderada pelo Terceiro Tsuchikage, Onoki.
+Ame|Hanzo é derrubado; Pain governa até morrer.
+Oto|Vila criada por Orochimaru; perde força após sua queda.`};
+const CR_T={B:'⚔ Batalha',M:'☠ Morte',P:'🏛 Política',G:'🔥 Guerra'};
+// nome no evento|nome|clã|vila|patente/cargo|equipe|estado ao fim|idade aproximada|evolução (etapas separadas por ;)
+const CR_PS=`Naruto|Naruto Uzumaki|Uzumaki|Konoha|Genin|Time 7|Vivo|12-13 no Clássico; 15-17 em Shippuden; 19 em The Last|Academia: clones das sombras;Clássico: Rasengan e invocação de sapos;Shippuden: Rasenshuriken e Modo Sábio;Guerra: domínio da Kurama e Seis Caminhos
+Sasuke|Sasuke Uchiha|Uchiha|Konoha|Genin, depois renegado|Time 7, Hebi, Taka|Vivo|12-13; 15-17; 19|Clássico: Sharingan e Chidori;Treino com Orochimaru: espada, selos e serpentes;Após Itachi: Mangekyou e Amaterasu;Guerra: Rinnegan
+Sakura|Sakura Haruno|Haruno|Konoha|Genin, depois Chunin|Time 7|Viva|12-13; 15-17; 19|Clássico: controle de chakra;Treino com Tsunade: ninjutsu médico e super força;Guerra: Selo Byakugou
+Kakashi|Kakashi Hatake|Hatake|Konoha|Jonin, depois Sexto Hokage|Time 7|Vivo|26-27 no Clássico; 29-31 em Shippuden|Guerra anterior: recebe o Sharingan de Obito;Clássico: Chidori e mil técnicas copiadas;Shippuden: Kamui;Fim da guerra: perde o Sharingan
+Gaara|Gaara|Família do Kazekage|Suna|Genin, depois Quinto Kazekage|Irmãos da Areia|Vivo|12-13; 15-17|Clássico: defesa de areia e Shukaku;Shippuden: Kazekage, perde a Shukaku;Guerra: comandante das tropas
+Itachi|Itachi Uchiha|Uchiha|Konoha|ANBU, depois renegado|Akatsuki|Morto (reanimado na guerra)|13 no massacre; 21 ao morrer|ANBU ainda jovem;Akatsuki: Mangekyou e Susanoo;Reanimação: rompe o controle
+Jiraiya|Jiraiya|—|Konoha|Sannin|Time de Hiruzen|Morto|50-54|Aluno de Hiruzen;Mestre de Minato e Naruto;Modo Sábio contra Pain
+Tsunade|Tsunade|Senju|Konoha|Sannin, Quinta Hokage|Time de Hiruzen|Viva|50-54|Referência médica;Assume como Hokage;Luta contra Madara
+Orochimaru|Orochimaru|—|Oto|Sannin renegado|Akatsuki no passado|Vivo|50-54|Experimentos proibidos;Funda o Som;Derrotado por Sasuke, retorna na guerra
+Shikamaru|Shikamaru Nara|Nara|Konoha|Genin, depois Chunin e Jonin|Time 10|Vivo|12-13; 15-17|Estratégia e sombras;Promovido a Chunin;Vence Hidan;Estrategista da Aliança
+Hinata|Hinata Hyuga|Hyuga|Konoha|Genin, depois Chunin|Time 8|Viva|12-13; 15-17; 19|Clássico: Punho Gentil;Enfrenta Pain;Guerra: apoia Naruto
+Minato|Minato Namikaze|Namikaze|Konoha|Quarto Hokage|Aluno de Jiraiya|Morto (reanimado na guerra)|24 ao morrer|Hiraishin e Rasengan;Sela a Kurama;Volta na guerra
+Obito|Obito Uchiha|Uchiha|Konoha|Genin, depois líder oculto|Time Minato, Akatsuki|Morto|13 na Terceira Guerra; cerca de 31 na Quarta|Dado como morto;Age como Tobi, com Kamui;Jinchuriki do Dez-Caudas;Redenção
+Madara|Madara Uchiha|Uchiha|Konoha|Fundador|—|Morto|Não definida na guerra|Líder do clã;Sharingan e Rinnegan;Retorna e se torna Jinchuriki
+Nagato|Nagato (Pain)|Uzumaki|Ame|Líder da Akatsuki|Akatsuki|Morto|Cerca de 35|Órfão treinado por Jiraiya;Rinnegan e Seis Caminhos de Pain;Revive Konoha`.split('\n').map(l=>l.split('|'));
+const CR_ORG={'Akatsuki':/Itachi|Kisame|Sasori|Deidara|Hidan|Kakuzu|Nagato|Konan|Cúpula|Danzo/,'Som (Oto)':/Orochimaru|Floresta|Invasão de Suna|contra Orochimaru|Sannin e nova|Quarteto|resgate de Sasuke|Anos de|Tenchi|Hebi/,'Hebi / Taka':/Hebi|contra Itachi|Cúpula|Danzo/,'Aliança Shinobi':/Aliança|Início da guerra|Edo Tensei|contra os Kages|Jinchuriki|Dez-Caudas|Tsukuyomi/};
+function fichasCr(){return CR_PS.map(p=>{const ev=CR.filter(e=>e[3].split(', ').includes(p[0]));
+ return`<details class="card"><summary><b>${p[1]}</b><br><small>${p[3]} · ${p[6]}</small></summary>${[['Clã',p[2]],['Patente e cargo',p[4]],['Equipe',p[5]],['Idade aproximada',p[7]],['Primeira aparição nesta cronologia',ev[0]?.[1]],['Última aparição nesta cronologia',ev.at(-1)?.[1]]].map(([k,x])=>`<p><b>${k}:</b> ${x||'—'}</p>`).join('')}<p><b>Evolução</b></p>${p[8].split(';').map(x=>`<p>▸ ${x}</p>`).join('')}<p><b>Participação</b></p>${ev.map(e=>`<p class="s">${CR_P[e[0]]} · ${e[1]}</p>`).join('')}</details>`}).join('')}
+const selos=v=>Object.entries({Konoha:'火',Suna:'風',Kiri:'水',Kumo:'雷',Iwa:'土',Ame:'雨',Oto:'音','Cinco grandes':'五'}).filter(([n])=>v.split(', ').includes(n)).map(([n,k])=>`<i class="selo" title="${n}">${k}</i>`).join('');
+function cronologia(w){
+ const uni=k=>[...new Set(CR.flatMap(e=>e[k].split(', ').filter(Boolean)))].sort(),op=(r,l)=>`<option value="">${r}</option>`+l.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
+ const meus=(w.vida||[]).filter(x=>String(x.txt).startsWith('📖'));
+ show(`<style>.cr{border-left:3px solid #d4a94a;padding-left:12px;margin-left:4px}.cr h2{color:#ffd77a}
+.cr .card{position:relative;color:#2b1a0e;background:repeating-linear-gradient(0deg,#0000 0 3px,#7a4a1a0d 3px 4px),radial-gradient(circle,#f1dfb4,#d5b77c);border:1px solid #7a4a1a;box-shadow:inset 0 0 22px #7a4a1a80}
+.cr .card::before{content:'';position:absolute;left:-20px;top:18px;width:11px;height:11px;border-radius:50%;background:#d4a94a}
+.cr .card p,.cr .card b,.cr .card small{color:#2b1a0e}.cr .guerra{border:2px solid #a31f1f}.cr .morte{border:2px solid #17100c}
+.cr .selo{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#8b1e1e;margin-right:4px;font-style:normal;color:#ffe9b0}</style><h1>📜 Arquivo Ninja</h1>${meus.length?`<details class="card"><summary><b>Neste mundo, sua história seguiu assim</b></summary>${meus.map(x=>`<p style="white-space:pre-wrap">${esc(x.txt)}</p>`).join('')}</details>`:''}<input id="cq" placeholder="Buscar personagem, evento, local ou organização"><select id="cp">${op('Todos os períodos',CR_P.map((n,i)=>[i,n]))}</select><select id="cc">${op('Todos os personagens',uni(3).map(n=>[n,n]))}</select><select id="cv">${op('Todas as vilas',uni(4).map(n=>[n,n]))}</select><select id="ct">${op('Todos os tipos',Object.entries(CR_T))}</select><select id="ck">${op('Todos os clãs',[...new Set(CR_PS.map(p=>p[2]).filter(x=>x!=='—'))].map(n=>[n,n]))}</select><select id="co">${op('Todas as organizações',Object.keys(CR_ORG).map(n=>[n,n]))}</select><div id="cx"></div><div id="cl2" class="cr"></div><h2 class="mh">Personagens</h2>${fichasCr()}${Object.entries(CR_EXTRA).map(([t,x])=>`<h2 class="mh">${t}</h2>${x.split('\n').map(l=>{const[n,d]=l.split('|');return`<details class="card"><summary><b>${n}</b></summary><p>${d}</p></details>`}).join('')}`).join('')}<button class="w" id="cb">Voltar</button>`);
+ const el=id=>document.getElementById(id),lig=i=>i<0||i>=CR.length?'—':CR[i][1];
+ const filtrar=()=>{const q=semAcento(el('cq').value),p=el('cp').value,c=el('cc').value,v=el('cv').value,t=el('ct').value,k=el('ck').value,o=el('co').value,cla=CR_PS.filter(x=>x[2]===k).map(x=>x[0]);let n=0,ult='';
+  el('cl2').innerHTML=CR.map((e,i)=>{if(!semAcento(e.join(' ')+CR_P[e[0]]).includes(q)||p&&e[0]!==p||c&&!e[3].split(', ').includes(c)||v&&!e[4].split(', ').includes(v)||t&&!e[5].includes(t)||k&&!e[3].split(', ').some(x=>cla.includes(x))||o&&!CR_ORG[o].test(e[1]+' '+e[3]))return'';n++;
+   const cab=ult!==e[0]?`<h2 class="mh">${CR_P[ult=e[0]]}</h2>`:'';
+   return`${cab}<details class="card ${e[5].includes('G')?'guerra':e[5].includes('M')?'morte':''}"><summary>${selos(e[4])} <b>${e[1]}</b>${mudancas(w,e[1]).length?' ⚠':''}<br><small>${[...e[5]].map(k=>CR_T[k]).join(' · ')}</small></summary>${mudancas(w,e[1]).map(x=>`<p><b>⚠ Neste mundo: ${x}</b></p>`).join('')}${[['Período',CR_P[e[0]]],['Local',e[2]],['Personagens',e[3]],['Vilas',e[4]||'—'],['O que houve e causa',e[6]],['Resultado e consequências',e[7]],...(e[8]?[['Causa',e[8]],['Mortos ou feridos',e[9]],['Mudanças políticas',e[10]]]:[]),['Antes',lig(i-1)],['Depois',lig(i+1)]].map(([k,x])=>`<p><b>${k}:</b> ${x}</p>`).join('')}</details>`}).join('');
+  el('cx').innerHTML=`<p class="s">${n} acontecimento(s)</p>`};
+ ['cq','cp','cc','cv','ct','ck','co'].forEach(i=>el(i).oninput=filtrar);filtrar();
+ nav(w,4);on('cb',()=>mais(w))}
 function mais(w){
  const nova=(w.miss||[]).some(q=>q.status==='oferta')?' (nova)':'';
  const bt=(id,ic,t,d)=>`<button id="${id}" class="mi"><i aria-hidden="true">${ic}</i><span>${t}<small>${d}</small></span><em aria-hidden="true">›</em></button>`,g=(t,x)=>`<h2 class="mh">${t}</h2>${x}`;
- show(`<h1>${esc(w.nome)}</h1>${g('Aventura',bt('ms','📜','Missões'+nova,'Ofertas e missões do time')+bt('cd','📅','Calendário','Datas e acontecimentos'))}${g('Mochila e sustento',bt('inv','🎒','Inventário','O que você carrega')+bt('lj','🛒','Loja','Comprar itens')+bt('cm','🍙',`Comida (${fome(w)}%)`,'Alimentação do personagem'))}${g('Registros',bt('mm','📖','Memórias','Sua trajetória até aqui')+bt('ix','📕','Índice','O que já foi descoberto')+bt('sb','🧠','Narrador','Ver e corrigir o que ele sabe'))}${g('Jogo',bt('aj','⚙️','Ajustes','Salvar, backup, IA e som'))}`);
- nav(w,4);on('inv',()=>loja(w,true));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('cd',()=>calendario(w));on('cm',()=>comida(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('sb',()=>saber(w));on('aj',()=>ajustes(w))}
+ show(`<h1>${esc(w.nome)}</h1>${g('Aventura',bt('ms','📜','Missões'+nova,'Ofertas e missões do time')+bt('cd','📅','Calendário','Datas e acontecimentos')+(ehNaruto(w)?bt('cr','🗞️','Cronologia Naruto','Linha do tempo, personagens, guerras e vilas'):''))}${g('Mochila e sustento',bt('inv','🎒','Inventário','O que você carrega')+bt('lj','🛒','Loja','Comprar itens')+bt('cm','🍙',`Comida (${fome(w)}%)`,'Alimentação do personagem'))}${g('Registros',bt('mm','📖','Memórias','Sua trajetória até aqui')+bt('ix','📕','Índice','O que já foi descoberto')+bt('sb','🧠','Narrador','Ver e corrigir o que ele sabe'))}${g('Jogo',bt('aj','⚙️','Ajustes','Salvar, backup, IA e som'))}`);
+ nav(w,4);on('inv',()=>loja(w,true));if(ehNaruto(w))on('cr',()=>cronologia(w));on('lj',()=>loja(w));on('ms',()=>missoes(w));on('cd',()=>calendario(w));on('cm',()=>comida(w));on('mm',()=>memorias(w));on('ix',()=>indice(w));on('sb',()=>saber(w));on('aj',()=>ajustes(w))}
 const ARQUIVO='worldmind.arquivo.',MANTER=200;
 const lerArquivo=async id=>db?interpretar(await idbLer(ARQUIVO+id))||[]:[];
 async function juntarArquivo(id,cenas){
@@ -1019,16 +1145,168 @@ function avancar(w,foco,r){
  R.vida=maxV(w);R.en=maxE(w);
  lembrar(w,r);guardarEvento(w,r.evento);
  (w.vida=w.vida||[]).push({idade:parseInt(w.pj.idade)||idade,txt,resumo:String(r.resumo||txt).slice(0,200),ganho})}
-function vida(w,erro){
- if(!w.log?.length)return play(w);
- const b=busy.has(w.id),preso=w.pend||w.opo;
- show(`<h1 class="c">Linha da vida</h1><p class="c">${esc(w.pj.nome)}, ${esc(String(w.pj.idade||12))} anos</p>${cartaoAgenda(w)}${(w.vida||[]).map(x=>`<div class="card"><b>${x.idade} anos</b><p style="white-space:pre-wrap">${esc(x.txt)}</p><p class="s">${esc(x.ganho||'')}</p></div>`).join('')||'<p class="card">Sua linha do tempo começa no primeiro avanço.</p>'}${erro?`<p class="teste" role="alert">${esc(erro)}</p>`:''}${preso?'<p class="card">Termine a cena em andamento para avançar.</p>':w.evento?`<div class="card"><b>⚡ Acontece agora</b><p>${esc(w.evento.situacao)}</p></div>${w.evento.opcoes.map((o,i)=>`<button class="w" id="op${i}">${esc(o)}</button>`).join('')}<label for="minha">Ou escreva a sua ação</label><textarea id="minha" rows="2"></textarea><button class="w p" id="fazer">Fazer isso</button><button class="w" id="viver">⚔ Viver como cena livre</button>`:`${botoesDia(w)}<label for="foco">Foco dos próximos 6 meses</label><select id="foco">${[...Object.keys(w.pj.attr),'Missões'].map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="w p" id="av" ${b?'disabled':''}>${b?'O tempo está passando…':'⏩ Avançar 6 meses'}</button>`}<button class="w" id="livre">Cena livre</button>`);
- nav(w,0);on('livre',()=>play(w));on('cl',()=>calendario(w));ligarDia(w,()=>{play(w);document.getElementById('re').click()});
- if(!preso&&w.evento){w.evento.opcoes.forEach((o,i)=>on('op'+i,e=>decidir(w,o,e.currentTarget)));on('fazer',e=>{const a=document.getElementById('minha').value.trim();if(a)decidir(w,a,e.currentTarget)});on('viver',()=>viver(w))}
- if(!preso&&!w.evento)on('av',async()=>{if(busy.has(w.id))return;const foco=document.getElementById('foco').value,bt=document.getElementById('av');busy.add(w.id);bt.disabled=true;bt.textContent='O tempo está passando…';let falha='';
-  try{avancar(w,foco,await gemini(REGRA+'Avance 6 meses na vida do protagonista, com o foco informado. Conte em 1 a 2 parágrafos o que aconteceu com ele, com a vila e com as pessoas próximas, respeitando a época, a linha_da_vida e os fatos. O mundo age sozinho: rivais, mestres e amigos tomam decisões, e escolhas antigas voltam. Não mate o protagonista nem decida por ele nada irreversível.'+tamanhoIA()+' Responda em JSON: {"texto":string,"resumo":frase curta,"marcos":[até 3 fatos que nunca podem ser esquecidos, ou vazio],"evento":{"situacao":uma situação nova que exige uma decisão agora,"opcoes":[3 ações curtas e diferentes]},"pessoas":[{"nome":nome exato de quem já está nas fichas,"lembranca":string}]}',JSON.stringify({foco,jogo:JSON.parse(ctx(w,5))})));save()}
-  catch(e){falha=e.message}
-  busy.delete(w.id);if(document.getElementById('av')===bt){vida(w,falha);(document.getElementById('op0')||document.getElementById('av'))?.scrollIntoView({block:'center'})}})
+// Turnos de 6 meses: um jogo sem IA. A cena livre continua separada.
+const TU_RK='DCBAS',TU_PAGA=[150,350,700,1400,3000],TU_XPM=[10,20,35,60,100],TU_GOLPE=[10,16,24,34,48];
+const TU_NOMES={treino:'🥋 Treinar',jutsu:'📜 Praticar técnica',missao:'⚔ Missão',trabalho:'💼 Trabalhar',social:'💬 Socializar',descanso:'😴 Descansar'};
+const TU_FADIGA={treino:12,jutsu:10,missao:15,trabalho:10,social:0,descanso:-45};
+const TU_EVENTOS=[['Um mercador grato lhe deu uma recompensa.',w=>{w.ryo+=120}],['Uma febre derrubou você por alguns dias.',w=>{const r=recursos(w);r.vida=Math.max(1,r.vida-20)}],['Você achou anotações de um veterano (+15 XP).',w=>{w.xp=(w.xp||0)+15}],['Um ladrão levou parte do seu dinheiro.',w=>{w.ryo=Math.max(0,w.ryo-80)}],['Um festival renovou seu ânimo (cansaço -20).',w=>{w.sm.fadiga=Math.max(0,w.sm.fadiga-20)}]];
+const sorteio=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pedir=(w,e)=>{const s=smodo(w);s.pedidos=[...(s.pedidos||[]),e].slice(-4)};
+const smodo=w=>w.sm??={n:1,plano:[],fadiga:0,rel:[],fila:[],luta:null};
+function zona(w,i){const a=Object.values(w.pj.attr),md=a.reduce((x,y)=>x+y,0)/a.length;return Math.round(Math.max(5,Math.min(30,18-i*3+(nivel(w)-1)+(md-10)-Math.max(0,smodo(w).fadiga-50)/10)))}
+function barraHTML(titulo,z){const c=Math.max(2,z/4);return`<div class="card"><b>${titulo}</b><p class="s">Pare a barra no meio. Verde acerta, dourado é crítico.</p><div id="track"><b style="left:${50-z}%;width:${2*z}%"></b><i style="left:${50-c}%;width:${2*c}%"></i><u id="mk"></u></div><button class="w p" id="stop">PARAR</button></div>`}
+function ligarBarra(z,i,cb){const mk=document.getElementById('mk'),c=Math.max(2,z/4),dur=1800-i*150,t0=performance.now();let pos=0,fim=false;
+ const anda=t=>{if(fim||document.getElementById('mk')!==mk)return;const x=(Math.max(0,t-t0)/dur)%2;pos=100*(x>1?2-x:x);mk.style.left=pos+'%';requestAnimationFrame(anda)};requestAnimationFrame(anda);
+ on('stop',()=>{if(fim)return;fim=true;const d=Math.abs(pos-50);cb(d<=c?2:d<=z?1:0)})}
+// A IA só narra: quem decide o resultado é a barrinha e as regras.
+const TU_NARRANDO=new Set;
+async function narrar(w){const s=smodo(w),lote=s.pedidos;if(TU_NARRANDO.has(lote))return;TU_NARRANDO.add(lote);let txt='';
+ try{const r=await gemini('Você narra combates de um RPG em português. Os eventos trazem a escolha do jogador, o acerto na barra e o resultado já decidido: narre exatamente isso, sem mudar dano, vencedor ou inventar outro golpe. Acerto crítico é um golpe brilhante, erro é uma falha visível. Em "inicio", monte o cenário (lugar, clima, postura do inimigo) coerente com a missão. Continue a cena anterior, em no máximo 2 parágrafos curtos. Responda em JSON: {"texto":string}',JSON.stringify({universo:w.nome,protagonista:w.pj.nome,idade:w.pj.idade,cena_anterior:s.narr||'',eventos:lote}));txt=String(r?.texto||'').trim().slice(0,1200)}
+ catch(e){txt=`(Narração indisponível: ${e.message})`}
+ if(s.pedidos!==lote)return;s.pedidos=[];if(txt)s.narr=txt;save();if(document.getElementById('pular')?.dataset.w===String(w.id)){vida(w);scrollTo(0,0)}}
+// Armas, ferramentas e espólios de guerra
+const TU_DANO={C:16,I:24,R:32,E:42,L:55,M:70},TU_PRENDE=/fumaça|de luz|rede|contenção|barreira|armadilha|makibishi|fios de aço/i;
+function ehArma(n){const i=ITENS[n];if(!i||i.en||i.vida)return false;const c=CAT.find(x=>x[0]===n);return c&&typeof c[3]==='string'?[0,1,2,3,9].includes(c[2]):/arma|espada|faca|bastão|arco|lâmina|lança|machado/i.test(n+' '+i.d)}
+function oferecer(w,item,de){if(ITENS[item]&&!(bolsa(w).inv[item]>0&&!ITENS[item].gasta))smodo(w).espolio={item,de}}
+function pegarEspolio(w,q){const s=smodo(w),{item,de}=s.espolio;delete s.espolio;const inv=bolsa(w).inv;
+ if(q){inv[item]=(inv[item]||0)+1;(w.fatos=w.fatos||[]).push(`O protagonista obteve ${item} como espólio (${de}).`);s.narr=`Você tomou ${item} como espólio de guerra.`}else s.narr=`Não deu tempo: ${item} ficou para trás.`;save()}
+function nomeRival(w){return(w.pessoas||[]).find(p=>/rival|inimigo/i.test(p.categoria||''))?.nome||'Seu rival'}
+function iniciarLuta(w,nome,i,tipo){const v=Math.round(OPO[TU_RK[i]][0]*(tipo==='historia'?.5:1));smodo(w).luta={nome,i,tipo,vida:v,vm:v,aviso:`${nome} (rank ${TU_RK[i]}) está na sua frente.`};pedir(w,{inicio:nome,rank:TU_RK[i],tipo})}
+function subirAtributo(w,n,pts){const t=w.treino=w.treino||{};let v=w.pj.attr[n];const antes=v;t[n]=(t[n]||0)+pts;while(v<30&&t[n]>=meta(v)){t[n]-=meta(v);v++}if(v>=30)t[n]=0;w.pj.attr[n]=v;return v>antes?`${n} +${v-antes}`:`progresso em ${n}`}
+function resolverMes(w,a){const s=smodo(w),r=recursos(w),mes=6-s.fila.length;let txt='';
+ s.fadiga=Math.max(0,Math.min(100,s.fadiga+TU_FADIGA[a.t]));
+ if((a.t==='treino'||a.t==='missao'||a.t==='jutsu')&&s.fadiga>70){r.vida=Math.max(1,r.vida-25);s.fadiga-=30;txt='Exausto, você se machucou e perdeu o mês (-25 de vida).'}
+ else if(a.t==='treino'){w.xp=(w.xp||0)+10;txt=`Treino: ${subirAtributo(w,a.x,6)}, +10 XP.`}
+ else if(a.t==='jutsu'){const t=(w.tec||[]).find(y=>y.nome===a.x);if(t){t.prog=Math.min(5,(t.prog||0)+2);w.xp=(w.xp||0)+10;txt=`${t.nome}: progressão ${t.prog}/5.`}}
+ else if(a.t==='trabalho'){const d=120;w.ryo+=d;txt=`Trabalho: +${d} ${moeda(w)}.`}
+ else if(a.t==='descanso'){r.vida=maxV(w);r.en=maxE(w);r.ferido='';txt='Descanso: vida e energia recuperadas.'}
+ else if(a.t==='social'){const p=(w.pessoas||[]).find(y=>y.nome===a.x);if(p){p.amizade=(p.amizade||0)+1;txt=`Tempo com ${p.nome} (amizade ${p.amizade}).`;if(p.amizade%3===0){const ks=Object.keys(w.pj.attr),at=ks[(p.amizade/3)%ks.length];txt+=` Aprendeu algo junto: ${subirAtributo(w,at,3)}.`}}else{w.xp=(w.xp||0)+5;txt='Você circulou e conheceu gente (+5 XP).'}}
+ else{const i=+a.x,f=s.feitas??={};s.miss={i,mes,etapa:0,m:(f[i]||0)%2};f[i]=(f[i]||0)+1;return}
+ s.rel.push(`Mês ${mes}: ${txt}`);
+ if(mes===3){const[e,f]=TU_EVENTOS[s.n%TU_EVENTOS.length];f(w);s.rel.push('⚡ '+e)}}
+// Missões com história: título|início|agir com cuidado (barra)|ir direto (luta)|clímax|proteger o objetivo (barra)|inimigo. Duas por rank.
+const MI=[[
+'O gato fujão|Uma senhora pede que achem o gato dela, visto perto de um armazém suspeito.|Seguir as pegadas em silêncio|Arrombar o armazém|Lá dentro, um ladrão guarda animais roubados.|Soltar os animais e sair|Ladrão de animais',
+'Entrega urgente|Um remédio precisa chegar a uma fazenda antes do anoitecer.|Pegar o atalho pela mata|Seguir pela estrada vigiada|Um assaltante quer levar a caixa.|Correr com o remédio|Assaltante de estrada'],[
+'A caravana|Comerciantes pedem escolta por uma estrada com desaparecimentos.|Mandar um batedor à frente|Avançar como isca|O chefe dos bandidos cerca as carroças.|Tirar as famílias dali|Chefe dos bandidos',
+'O poço envenenado|Uma aldeia adoeceu, e todos culpam um forasteiro.|Investigar a água|Interrogar o forasteiro à força|O verdadeiro envenenador aparece para destruir as provas.|Salvar as provas|Envenenador'],[
+'O pergaminho roubado|Um documento secreto sumiu, e a trilha leva à fronteira.|Infiltrar o acampamento|Emboscar a sentinela|O ninja renegado está prestes a vender o pergaminho.|Recuperar o pergaminho sem ser visto|Ninja renegado',
+'O refém|O filho de um líder foi capturado em uma fortaleza.|Entrar pelo esgoto|Atacar o portão|O sequestrador segura a criança.|Resgatar a criança primeiro|Sequestrador'],[
+'O espião interno|Alguém passa informações da vila ao inimigo.|Vigiar o suspeito|Armar uma emboscada|O espião tenta fugir levando nomes de aliados.|Destruir a lista de nomes|Espião mestre',
+'A ponte sitiada|Tropas inimigas querem derrubar a única ponte de fuga.|Desarmar as armadilhas|Romper o cerco|O capitão inimigo acende os explosivos.|Apagar os pavios|Capitão inimigo'],[
+'A fera selada|Um selo antigo está se rompendo sob um templo.|Estudar as marcas do selo|Descer enfrentando os guardiões|O cultista completa o ritual.|Refazer o selo|Sumo cultista',
+'O cerco à vila|Um renegado lendário reúne um exército contra a vila.|Descobrir o plano dele|Atacar a vanguarda|O renegado chega aos portões.|Evacuar os moradores|Renegado lendário']];
+const missaoDe=m=>MI[m.i][m.m||0].split('|');
+function cenaMissao(m){const d=missaoDe(m);m.etapa??=0;
+ return m.etapa===0?[d[0],d[1],[d[2]+' · barrinha',d[3]+' · ⚔ luta']]:m.etapa===1?[d[0],d[4],[`Enfrentar ${d[6]} · ⚔ luta`,d[5]+' · barrinha']]:[d[0],`${d[6]} está rendido. O que você faz?`,['Poupar (pode virar aliado)','Entregar (recompensa extra)']]}
+function lutaMissao(w,nome){const s=smodo(w);iniciarLuta(w,nome,s.miss.i,'missao');pedir(w,{missao:missaoDe(s.miss).slice(0,5).filter((_,k)=>k===0||k===1||k===4)});
+ if(nome===missaoDe(s.miss)[6]&&s.aliados>0){s.aliados--;const l=s.luta;l.vida=l.vm=Math.round(l.vm*.65);l.aviso+=' Alguém que você poupou apareceu para ajudar!'}}
+function decidirMissao(w,k){const s=smodo(w),m=s.miss,d=missaoDe(m);
+ if(m.etapa===2){if(k===0){s.aliados=(s.aliados||0)+1;(w.fatos=w.fatos||[]).push(`O protagonista poupou ${d[6]}.`);fimMissao(w,1,`Você poupou ${d[6]}.`)}else fimMissao(w,1.4,`Você entregou ${d[6]}.`)}
+ else if(m.etapa===0){if(k===0)m.mira=1;else lutaMissao(w,'Guardas do caminho')}
+ else if(k===0)lutaMissao(w,d[6]);else m.mira=1;save()}
+function testeMissao(w,q){const s=smodo(w),m=s.miss;delete m.mira;
+ if(m.etapa===0){if(q){m.etapa=1;save()}else{lutaMissao(w,'Emboscada');save()}}
+ else if(q)fimMissao(w,q===2?1:.8,'Você cumpriu o objetivo sem derrotar o inimigo.');else{lutaMissao(w,missaoDe(m)[6]);save()}}
+function aposLuta(w,fim){const s=smodo(w),m=s.miss;
+ if(fim!=='vitoria')fimMissao(w,0,'A missão foi abandonada.');else{m.etapa++;save()}}
+function fimMissao(w,mult,txt){const s=smodo(w),{i,mes,etapa}=s.miss;if(etapa===2&&ehNaruto(w))oferecer(w,['Kunai','Tarja explosiva','Bomba de veneno','Katana shinobi','Espada de chakra'][i],missaoDe(s.miss)[6]);const titulo=missaoDe(s.miss)[0],d=Math.round(TU_PAGA[i]*mult),xp=Math.round(TU_XPM[i]*mult);delete s.miss;w.ryo+=d;w.xp=(w.xp||0)+xp;
+ s.rel.push(`Mês ${mes}: ${titulo} (rank ${TU_RK[i]}). ${txt}${mult?` +${d} ${moeda(w)}, +${xp} XP.`:''}`);seguirTurno(w)}
+function seguirTurno(w){const s=smodo(w);
+ while(!s.luta&&!s.miss&&s.fila.length){const a=s.fila.shift();resolverMes(w,a)}
+ if(!s.luta&&!s.miss&&s.exame){s.exame=0;iniciarLuta(w,nomeRival(w),Math.min(4,Math.floor(s.n/4)),'exame');s.rel.push('🏆 Prova do semestre contra o rival.')}
+ if(!s.luta&&!s.miss)fecharTurno(w);save()}
+function fecharTurno(w){const s=smodo(w);let idade=parseInt(w.pj.idade)||12;
+ w.meses=(w.meses||0)+6;if(w.meses>=12){w.meses-=12;w.pj.idade=String(++idade)}
+ w.hoje=somar(w.hoje||{d:1,m:1,a:1},0,6);w.fome=100;delete w.acoes;
+ (w.vida=w.vida||[]).push({idade,txt:`Turno ${s.n}\n${s.rel.join('\n')}`,resumo:s.rel.join(' ').slice(0,200),ganho:''});
+ s.n++;s.rel=[];s.plano=[]}
+function lutar(w,acao,x,q=1){const s=smodo(w),l=s.luta,r=recursos(w);if(!l)return;delete s.mira;let msg='',def=false,fim='';
+ const bater=d=>{if(!q)return'Você errou.';d=Math.round((d+(nivel(w)-1)*4+(l.tipo==='historia'?14:0))*(q===2?1.5:1));l.vida=Math.max(0,l.vida-d);return`${q===2?'Crítico! ':''}Você causou ${d} de dano.`};
+ if(acao==='golpe')msg=bater(12+bonus(w,'vida')*2+bonus(w,'precisao')*2);
+ else if(acao==='tec'){const t=(w.tec||[]).find(y=>y.nome===x);if(!t)return;const c=custoFinal(w,custoDe(t));if(c>r.en)return;r.en-=c;msg=`${t.nome}: `+bater(Math.round(custoDe(t)*.8)+12+(t.prog||0)*3+bonus(w,'precisao')*2)}
+ else if(acao==='arma'){const i=ITENS[x];if(!i||!(w.inv[x]>0))return;if(i.gasta)w.inv[x]--;
+  if(TU_PRENDE.test(x)){if(q){l.atord=1;msg=`${x} prendeu o inimigo.`}else msg=`${x} falhou.`}else msg=`${x}: `+bater((TU_DANO[i.r]||16)+bonus(w,'precisao')*2)}
+ else if(acao==='def'){def=true;r.en=Math.min(maxE(w),r.en+12);msg='Você se defendeu e recuperou o fôlego.'}
+ else if(acao==='item'){if(!ITENS[x]||!(w.inv[x]>0))return;usar(w,x);msg=`Você usou ${x}.`}
+ else if(q)fim='fuga';else msg='Não conseguiu fugir.';
+ if(!fim&&!l.vida)fim='vitoria';
+ if(!fim&&l.atord){l.atord=0;msg+=` ${l.nome} não conseguiu atacar.`}
+ else if(!fim){let d=Math.max(def?0:3,Math.round(TU_GOLPE[l.i]*(l.tipo==='historia'?.4:1)*(def?[.6,.3,0][q]:1))-bonus(w,'defesa')-(nivel(w)-1));if(def&&q===2)d=0;r.vida=Math.max(0,r.vida-d);msg+=` ${l.nome} causou ${d} de dano.`;if(!r.vida){r.vida=10;fim='derrota'}}
+ pedir(w,{inimigo:l.nome,escolha:{golpe:'ataque corpo a corpo',tec:'técnica '+x,def:'defesa',item:'usar '+x,arma:'arma '+x,fuga:'fugir'}[acao],acerto:acao==='item'?'sem barra':['erro','acerto','crítico'][q],resultado:msg,desfecho:fim||'a luta continua'});
+ if(!fim){l.aviso=msg;save();return}
+ if(fim==='vitoria'){const d=l.tipo==='missao'?0:TU_PAGA[l.i],xp=TU_XPM[l.i]*(l.tipo==='exame'?2:1);w.ryo+=d;w.xp=(w.xp||0)+xp;s.rel.push(`✅ Venceu ${l.nome}: +${d} ${moeda(w)}, +${xp} XP.`)}
+ else s.rel.push(fim==='fuga'?`Você fugiu de ${l.nome}.`:`❌ Derrotado por ${l.nome}. Você acordou ferido.`);
+ s.luta=null;if(l.tipo==='historia')concluirHistoria(w,fim==='vitoria');else if(l.tipo==='missao'&&s.miss)aposLuta(w,fim);else seguirTurno(w)}
+function opcoesDe(w,t){if(t==='treino')return Object.keys(w.pj.attr).map(n=>[n,n]);
+ if(t==='jutsu')return(w.tec||[]).filter(y=>(y.prog||0)<5).map(y=>[y.nome,y.nome]);
+ if(t==='missao')return[...TU_RK].map((k,i)=>[i,`Rank ${k} · ${TU_PAGA[i]} ${w.tema?.moeda||'Ryō'}`]);
+ if(t==='social')return[...(w.pessoas||[]).filter(p=>p.categoria!=='Inimigos').map(p=>[p.nome,p.nome]),['','Conhecer gente nova']];
+ return[['','']]}
+// História: um acontecimento por turno. Cada opção: [texto, resultado, marcas, rank da luta, resultado se perder, marcas se perder]
+const HI=[
+['O teste dos guizos',f=>'Formado na Academia, você encara o teste de Kakashi ao lado de Naruto, Sasuke e Sakura.',[['Agir em equipe','O time passou unido e a confiança entre vocês cresceu.',{uniao:1}],['Ir sozinho pelos guizos','O time passou por pouco, e Sasuke notou sua ambição.',{solo:1}]]],
+['País das Ondas',f=>'Zabuza e Haku atacam o construtor de pontes que vocês protegem.',[['Enfrentar Haku para salvá-lo','Haku sobreviveu e passou a dever uma vida a você.',{haku:1},2,'Haku morreu protegendo Zabuza.'],['Proteger o construtor','A ponte foi concluída. Zabuza e Haku morreram ali.',{}],['Enfrentar Zabuza até o fim','Zabuza caiu diante de você, e Haku morreu junto dele.',{},2,'Zabuza venceu o duelo, mas morreu depois ao lado de Haku.',{},'Kubikiribōchō']]],
+['Exame Chunin',f=>'Na Floresta da Morte, Orochimaru persegue Sasuke.',[['Impedir a marca','Você barrou Orochimaru: Sasuke não recebeu a marca da maldição.',{semMarca:1},3,'Sasuke recebeu a marca da maldição.',{marca:1}],['Fugir com o time','Vocês escaparam, mas Sasuke ficou com a marca.',{marca:1}]]],
+['A invasão de Konoha',f=>'Som e Areia atacam a vila. O Terceiro Hokage enfrenta Orochimaru.',[['Ajudar o Terceiro','Hiruzen sobreviveu e continua Hokage.',{hiruzen:1},4,'Hiruzen morreu selando os braços de Orochimaru.'],['Defender os civis','Muitos foram salvos, mas Hiruzen morreu em combate.',{}]]],
+['Sucessão e Akatsuki',f=>f.hiruzen?'Com Hiruzen vivo, ele pede que você ajude a vigiar a Akatsuki.':'Konoha precisa de um novo Hokage, e Jiraiya parte atrás de Tsunade.',[['Acompanhar a missão','A liderança da vila saiu fortalecida, e Jiraiya guardou seu nome.',{jiraiyaAmigo:1}],['Ficar protegendo Konoha','A vila se reergueu com a sua ajuda.',{}]]],
+['A partida de Sasuke',f=>f.semMarca&&f.uniao?'Mesmo sem a marca, Sasuke pensa em partir atrás de poder contra Itachi.':'O Quarteto do Som vem buscar Sasuke.',[['Detê-lo','Sasuke ficou em Konoha.',{sasuke:1},3,'Sasuke foi embora com Orochimaru.'],['Deixá-lo decidir','Sasuke foi embora com Orochimaru.',{}]]],
+['Resgate do Kazekage',f=>'A Akatsuki capturou Gaara.'+(f.sasuke?' Sasuke vai com o time.':''),[['Atacar Sasori e Deidara','Gaara foi salvo antes de perder a bijuu.',{gaara:1},3,'Gaara perdeu a bijuu e só voltou graças a Chiyo.',{},'Marionete Hiruko'],['Seguir o plano do time','Gaara voltou, à custa da vida de Chiyo.',{}]]],
+['Hidan e Kakuzu',f=>'Asuma vai caçar dois membros da Akatsuki.',[['Lutar ao lado de Asuma','Asuma sobreviveu.',{asuma:1},3,'Asuma morreu diante de Shikamaru.',{},'Foice tripla'],['Manter sua missão','Asuma morreu, e Shikamaru jurou vingança.',{}]]],
+['Jiraiya na Vila da Chuva',f=>'Jiraiya vai investigar Pain'+(f.jiraiyaAmigo?' e aceita sua companhia.':'.'),[['Ir junto','Jiraiya voltou vivo e revelou o segredo de Pain.',{jiraiya:1},4,'Jiraiya morreu deixando uma mensagem cifrada.',{},'Bastão negro receptor de chakra'],['Confiar nele','Jiraiya morreu deixando uma mensagem cifrada.',{}]]],
+['O ataque de Pain',f=>f.jiraiya?'Avisada por Jiraiya, Konoha se preparou para Pain.':'Pain chega sem aviso a Konoha.',[['Enfrentar Pain','Você segurou Pain e a vila resistiu.',{heroi:1},4,'Konoha foi destruída; Naruto derrotou Pain depois.',{},'Receptores de chakra'],['Evacuar a vila','Muitas vidas foram salvas enquanto Naruto lutava.',{}]]],
+['Reunião dos Cinco Kages',f=>f.sasuke?'Sem Sasuke como renegado, o alvo da cúpula é Tobi e a Akatsuki.':'Sasuke invade a cúpula, e Tobi declara guerra.',[['Defender a aliança','As cinco vilas se uniram confiando em você.',{alianca:1}],['Investigar Tobi','Você descobriu pistas sobre quem se esconde sob a máscara.',{tobi:1}]]],
+['Quarta Guerra Ninja',f=>'A Aliança enfrenta Tobi e Madara.'+(f.gaara?' Gaara lidera com toda a força.':''),[['Ir à linha de frente','Seu esforço ajudou a virar a guerra.',{guerra:1},4,'A guerra foi vencida a um custo enorme.',{},'Gunbai'],['Cuidar dos feridos','Você salvou muitos companheiros até o fim da guerra.',{}]]],
+['O último confronto',f=>f.sasuke?'Com a paz, Sasuke e Naruto pedem você como testemunha de um duelo amistoso.':'Sasuke quer mudar o mundo à força, e Naruto vai ao Vale do Fim.',[['Intervir','Sua presença encerrou a luta, e um novo caminho começou.',{fim:1},4,'Naruto e Sasuke resolveram sozinhos, cada um perdendo um braço.'],['Confiar em Naruto','Naruto e Sasuke decidiram o destino entre si.',{}]]]];
+// Ramificações: conforme as escolhas anteriores, o acontecimento é substituído por outro.
+const HI_ALT={
+4:f=>f.hiruzen&&['O conselho do Terceiro',()=>'Vivo e sem os antigos segredos enterrados, Hiruzen decide o que fazer com Danzo.',[['Pedir o afastamento de Danzo','Danzo foi afastado do poder.',{semDanzo:1}],['Não se envolver','Danzo continuou agindo nas sombras.',{}]]],
+5:f=>f.semMarca&&f.uniao&&['A dúvida de Sasuke',()=>'Livre da marca e ligado ao time, Sasuke pede ajuda para entender o que Itachi fez.',[['Investigar o massacre','Vocês descobriram cedo que Itachi agiu sob ordens. Sasuke ficou em Konoha.',{sasuke:1,verdade:1},3,'A investigação falhou, e Sasuke partiu sozinho.'],['Pedir que esqueça','Sasuke se sentiu traído e partiu.',{}]]],
+6:f=>f.haku&&['Resgate do Kazekage com Haku',()=>'A Akatsuki capturou Gaara, e Haku aparece para pagar a dívida com você.',[['Aceitar a ajuda de Haku','Com o gelo de Haku, Gaara foi salvo e Chiyo sobreviveu.',{gaara:1,chiyo:1},3,'Gaara voltou apenas pelo sacrifício de Chiyo.'],['Recusar','Gaara voltou, à custa da vida de Chiyo.',{}]]],
+9:f=>f.jiraiya&&['Jiraiya e o aluno perdido',()=>'Vivo, Jiraiya quer falar com Nagato antes que ele ataque Konoha.',[['Ir com ele até Nagato','Nagato desistiu do ataque e passou a ajudar contra Tobi. Konoha não foi destruída.',{nagato:1,heroi:1},4,'Nagato atacou, e Konoha foi destruída.'],['Preparar as defesas','A vila resistiu com poucas perdas.',{heroi:1}]]],
+10:f=>(f.nagato||f.verdade)&&['A aliança antecipada',()=>(f.nagato?'Nagato entrega os planos de Tobi aos Kages.':'A verdade sobre o massacre obriga os Kages a ouvirem Konoha.'),[['Unir as vilas agora','A aliança nasceu antes que Tobi estivesse pronto.',{alianca:1,cedo:1}],['Caçar Tobi em segredo','Você descobriu que Tobi é Obito.',{tobi:1}]]],
+11:f=>f.tobi?['O homem sob a máscara',()=>'Sabendo que Tobi é Obito, você pode chegar a ele antes da guerra.',[['Chamá-lo de volta','Obito desistiu do plano. Não houve Quarta Guerra nem retorno de Madara.',{semGuerra:1},4,'Obito recusou, e a guerra veio assim mesmo.'],['Revelar a identidade aos Kages','A guerra começou com a Aliança preparada.',{}]]]:f.cedo&&['Guerra antecipada',()=>'A Aliança ataca antes que o exército de Tobi esteja completo.',[['Liderar o ataque','Tobi foi vencido antes de reviver o Dez-Caudas.',{semGuerra:1},3,'O ataque falhou, e a guerra se arrastou.'],['Proteger os Jinchurikis','A guerra foi longa, mas nenhuma bijuu caiu.',{}]]],
+12:f=>f.sasuke&&['Um futuro diferente',()=>f.semGuerra?'Sem guerra e sem ruptura, Konoha discute quem a guiará no futuro.':'Sasuke ficou, e agora ele e Naruto disputam ideias sobre a paz.',[['Propor um conselho das vilas','As vilas passaram a decidir juntas.',{conselho:1}],['Apoiar Naruto para Hokage','Naruto começou o caminho até o cargo com Sasuke ao lado.',{}]]]};
+const versao=(f,i)=>HI_ALT[i]?.(f)||HI[i];
+// marca -> [trecho do título na cronologia, o que mudou neste mundo]
+const HI_MUDA={haku:['Batalha na ponte','Haku sobreviveu.'],semMarca:['Marca da Maldição','Sasuke não recebeu a marca.'],hiruzen:['Hiruzen contra','Hiruzen sobreviveu.'],sasuke:['Vale do Fim: Naruto','Sasuke não deixou Konoha.'],gaara:['Sasori e Deidara','Gaara foi salvo a tempo.'],chiyo:['Sacrifício de Chiyo','Chiyo sobreviveu.'],asuma:['Morte de Asuma','Asuma sobreviveu.'],jiraiya:['Jiraiya contra Pain','Jiraiya sobreviveu.'],nagato:['ataque de Pain','Konoha não foi destruída.'],semGuerra:['Início da guerra','A Quarta Guerra foi evitada ou encerrada cedo.']};
+const mudancas=(w,t)=>Object.entries(w.sm?.f||{}).filter(([k,v])=>v&&HI_MUDA[k]&&t.includes(HI_MUDA[k][0])).map(([k])=>HI_MUDA[k][1]);
+const historiaPendente=w=>{const s=smodo(w);s.f??={};s.h??=0;return ehNaruto(w)&&s.hTurno!==s.n&&s.h<HI.length?versao(s.f,s.h):null};
+function concluirHistoria(w,venceu){const s=smodo(w),[titulo,,ops]=versao(s.f,s.h),o=ops[s.escolha],txt=venceu?o[1]:o[4];
+ Object.assign(s.f,venceu?o[2]:o[5]);s.h++;s.hTurno=s.n;delete s.escolha;
+ if(venceu&&o[6])oferecer(w,o[6],titulo);permanentes(w,[txt]);(w.fatos=w.fatos||[]).push(txt);
+ (w.vida=w.vida||[]).push({idade:parseInt(w.pj.idade)||12,txt:`📖 ${titulo}\n${txt}`,resumo:txt,ganho:''});save()}
+function escolher(w,i){const s=smodo(w),[titulo,,ops]=versao(s.f,s.h),o=ops[i];s.escolha=i;
+ if(o[3]!=null)iniciarLuta(w,titulo,o[3],'historia');else concluirHistoria(w,true);save()}
+function vida(w){
+ const s=smodo(w),r=recursos(w),l=s.luta,preso=busy.has(w.id)||w.pend||w.opo;bolsa(w);
+ const bt=(id,t,off)=>`<button class="w" id="${id}"${off?' disabled':''}>${t}</button>`;
+ const tecs=(w.tec||[]),itens=Object.keys(w.inv).filter(n=>w.inv[n]>0&&(ITENS[n]?.en||ITENS[n]?.vida)),armas=Object.keys(w.inv).filter(n=>w.inv[n]>0&&ehArma(n));
+ let corpo;const h=!preso&&!l&&!s.miss&&!s.espolio?historiaPendente(w):null;
+ if(preso)corpo='<p class="card">Termine a cena livre em andamento para jogar o turno.</p>';
+ else if(s.espolio&&!l)corpo=s.espolio.mira?barraHTML('Pegar '+esc(s.espolio.item),zona(w,2)):`<div class="card"><b>🏴 Espólio de guerra</b><p>${esc(s.espolio.item)} ficou ao seu alcance (${esc(s.espolio.de)}).</p></div>${bt('ep','Tentar pegar · barrinha')}${bt('ed','Deixar para trás')}`;
+ else if(s.miss&&!l){const[t,txt,ops]=cenaMissao(s.miss);corpo=s.miss.mira?barraHTML(t,zona(w,s.miss.i)):`<div class="card"><b>⚔ ${t} · rank ${TU_RK[s.miss.i]}</b><p>${txt}</p></div>${ops.map((o,k)=>bt('m'+k,esc(o))).join('')}`}
+ else if(l&&s.mira)corpo=barraHTML(`${s.mira.a==='def'?'Defender':s.mira.a==='fuga'?'Fugir':'Atacar'} · ${esc(l.nome)} (${l.vida}/${l.vm})`,zona(w,l.i));
+ else if(l)corpo=`<div class="card"><b>⚔ ${esc(l.nome)}</b><p>Vida do oponente: ${l.vida}/${l.vm}<br>Sua vida: ${r.vida}/${maxV(w)} · ${esc(energia(w))}: ${r.en}</p><p>${esc(l.aviso)}</p></div>${bt('lg','👊 Atacar')}${tecs.map((t,i)=>bt('lt'+i,`${esc(t.nome)} (${custoFinal(w,custoDe(t))})`,custoFinal(w,custoDe(t))>r.en||!(t.prog>0))).join('')}${armas.map((n,i)=>bt('lw'+i,`🗡 ${esc(n)}${ITENS[n].gasta?` (${w.inv[n]})`:''}`)).join('')}${tecs.some(t=>!(t.prog>0))?'<p class="s">Técnicas em Teoria precisam ser praticadas antes de usar.</p>':''}${bt('ld0','🛡 Defender')}${itens.map((n,i)=>bt('li'+i,`🎒 ${esc(n)} (${w.inv[n]})`)).join('')}${bt('lf','🏃 Fugir')}`;
+ else if(h)corpo=`<div class="card"><b>📖 ${h[0]}</b><p>${h[1](s.f)}</p></div>${h[2].map((o,i)=>bt('h'+i,o[0]+(o[3]!=null?` · ⚔ rank ${TU_RK[o[3]]}`:''))).join('')}`;
+ else corpo=`<div class="card"><b>Turno ${s.n}: planeje 6 meses</b><p>Cansaço: ${s.fadiga}/100${s.n%2===0?'<br>🏆 Há uma prova contra o rival no fim deste turno.':''}</p>${s.plano.map((a,i)=>`<p class="s">Mês ${i+1}: ${TU_NOMES[a.t]}${a.t==='missao'?' '+TU_RK[a.x]:a.x?' · '+esc(a.x):''}</p>`).join('')}</div>${s.plano.length<6?`<label for="tp">Ação do mês ${s.plano.length+1}</label><select id="tp">${Object.entries(TU_NOMES).map(([k,n])=>`<option value="${k}" ${k===s.tp?'selected':''}>${n}</option>`).join('')}</select><select id="al"></select>${bt('ad','Adicionar ao plano')}`:''}${s.plano.length?bt('tira','↩ Tirar último'):''}${bt('av','⏩ Passar os 6 meses',s.plano.length<6)}`;
+ const narra=!preso&&s.pedidos?.length&&ia().k;if(!ia().k)s.pedidos=[];
+ show(`<h1 class="c">Linha da vida</h1><p class="c">${esc(w.pj.nome)}, ${esc(String(w.pj.idade||12))} anos</p>${cartaoAgenda(w)}${s.narr?`<div class="card"><b>🎙 Cena</b><p style="white-space:pre-wrap">${esc(s.narr)}</p></div>`:''}${narra?'<p class="card">O narrador está montando a cena…</p><button class="w" id="pular" data-w="${esc(w.id)}">Pular narração</button>':corpo}${(w.vida||[]).slice().reverse().map(x=>`<div class="card"><b>${x.idade} anos</b><p style="white-space:pre-wrap">${esc(x.txt)}</p></div>`).join('')}<button class="w" id="livre">Cena livre</button>`);
+ nav(w,0);on('livre',()=>play(w));on('cl',()=>calendario(w));
+ if(preso)return;
+ if(narra){on('pular',()=>{s.pedidos=[];save();vida(w)});narrar(w);return}
+ const ir=()=>{save();vida(w)};
+ if(h)h[2].forEach((o,i)=>on('h'+i,()=>{escolher(w,i);vida(w);scrollTo(0,0)}));
+ const parar=(i,cb)=>ligarBarra(zona(w,i),i,q=>{cb(q);vida(w);scrollTo(0,0)});
+ if(s.espolio&&!l){if(s.espolio.mira)parar(2,q=>pegarEspolio(w,q));else{on('ep',()=>{s.espolio.mira=1;ir()});on('ed',()=>{delete s.espolio;ir()})}return}
+ if(s.miss&&!l){if(s.miss.mira)parar(s.miss.i,q=>testeMissao(w,q));else[0,1].forEach(k=>on('m'+k,()=>{decidirMissao(w,k);vida(w);scrollTo(0,0)}));return}
+ if(l&&s.mira){parar(l.i,q=>lutar(w,s.mira.a,s.mira.x,q));return}
+ if(l){const f=(a,x)=>{if(a==='item')lutar(w,a,x);else{s.mira={a,x};save()}vida(w);scrollTo(0,0)};on('lg',()=>f('golpe'));on('ld0',()=>f('def'));on('lf',()=>f('fuga'));tecs.forEach((t,i)=>on('lt'+i,()=>f('tec',t.nome)));itens.forEach((n,i)=>on('li'+i,()=>f('item',n)));armas.forEach((n,i)=>on('lw'+i,()=>f('arma',n)));return}
+ const tp=document.getElementById('tp');
+ if(tp){const al=document.getElementById('al'),encher=()=>{s.tp=tp.value;const o=opcoesDe(w,tp.value);al.innerHTML=o.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');al.hidden=tp.value==='descanso'||tp.value==='trabalho';document.getElementById('ad').disabled=!o.length};tp.onchange=encher;encher();
+  on('ad',()=>{s.plano.push({t:tp.value,x:al.value});ir()})}
+ if(s.plano.length)on('tira',()=>{s.plano.pop();ir()});
+ on('av',()=>{if(s.plano.length<6)return;s.fila=s.plano.slice();s.rel=[];s.narr='';s.pedidos=[];s.exame=s.n%2===0?1:0;seguirTurno(w);vida(w);scrollTo(0,0)})
 }
 // Ações limitadas por turno de 6 meses (o modo livre não tem limite).
 const LIMITE={treino:3,social:3};
